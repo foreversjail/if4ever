@@ -113,7 +113,7 @@ export const westNatalEngine = {
     wrapper.className = 'slot-panel';
     wrapper.innerHTML = `
       <div class="slot-header">
-        <span class="slot-title">[서양 네이탈(Western Natal) 차트 설정 — 기본값: Placidus · Tropical 황도]</span>
+        <span class="slot-title">서양 네이탈(Western Natal) 차트 설정 — 기본값: Placidus · Tropical 황도</span>
       </div>
       <div class="slot-row" style="display:flex; flex-wrap:wrap; gap:12px; align-items:center;">
         <label class="field-inline">

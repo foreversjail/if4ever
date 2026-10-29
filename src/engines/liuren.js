@@ -739,10 +739,10 @@ function buildLiurenEngineVariant({ no, titleKo, isHorary }) {
       wrapper.className = 'slot-panel';
       wrapper.innerHTML = `
         <div class="slot-header">
-          <span class="slot-title">[대육임(大六壬) 구종문법·십이천장 포국 설정 — ${isHorary ? '점사국' : '평생 신수국'}]</span>
+          <span class="slot-title">대육임(大六壬) 구종문법·십이천장 포국 설정 — ${isHorary ? '점사국' : '평생 신수국'}</span>
           ${
             isHorary
-              ? '<button type="button" class="btn-mono" data-action="liuren-now">[⏱️ 점사 시각 Now 즉시 갱신]</button>'
+              ? '<button type="button" class="btn-mono" data-action="liuren-now">점사 시각 Now 즉시 갱신</button>'
               : ''
           }
         </div>

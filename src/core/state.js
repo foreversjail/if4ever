@@ -1,8 +1,8 @@
 const STORAGE_KEYS = {
-  STATE: 'if4destiny.state.v1',
-  CART: 'if4destiny.cart.v1',
-  THEME: 'if4destiny.theme.v1',
-  PROFILES: 'if4destiny.profiles.v1',
+  STATE: 'if4ever.state.v1',
+  CART: 'if4ever.cart.v1',
+  THEME: 'if4ever.theme.v1',
+  PROFILES: 'if4ever.profiles.v1',
 };
 
 function pad2(n) {

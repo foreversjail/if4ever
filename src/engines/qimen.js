@@ -445,10 +445,10 @@ function buildQimenEngineVariant({ no, titleKo, isHorary }) {
       wrapper.className = 'slot-panel';
       wrapper.innerHTML = `
         <div class="slot-header">
-          <span class="slot-title">[전통 시가기문(時家奇門) 회전식 전반 포국 설정 — ${isHorary ? '점사 시점국' : '출생 평생국'}]</span>
+          <span class="slot-title">전통 시가기문(時家奇門) 회전식 전반 포국 설정 — ${isHorary ? '점사 시점국' : '출생 평생국'}</span>
           ${
             isHorary
-              ? '<button type="button" class="btn-mono" data-action="qimen-now">[⏱️ 점사 시각 Now 즉시 갱신]</button>'
+              ? '<button type="button" class="btn-mono" data-action="qimen-now">점사 시각 Now 즉시 갱신</button>'
               : ''
           }
         </div>

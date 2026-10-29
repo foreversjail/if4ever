@@ -204,14 +204,14 @@ export const sukuyoEngine = {
     wrapper.className = 'slot-panel';
     wrapper.innerHTML = `
       <div class="slot-header">
-        <span class="slot-title">[밀교 숙요경(宿曜經) 27숙 설정 — 기본: 본명숙 ↔ 점사일 일숙 + 선택: 상대방 궁합 비교]</span>
+        <span class="slot-title">밀교 숙요경(宿曜經) 27숙 설정 — 기본: 본명숙 ↔ 점사일 일숙 + 선택: 상대방 궁합 비교</span>
       </div>
       <div class="slot-row" style="display:flex; flex-wrap:wrap; gap:12px; align-items:center;">
         <label class="field-inline">
           <span class="field-tag">궁합 비교 대상 양력 생년월일 (선택):</span>
           <input type="date" class="input-mono" data-field="partnerDate" value="${partnerDate}" />
         </label>
-        <button type="button" class="btn-mono" data-action="clear-partner">[비교 초기화]</button>
+        <button type="button" class="btn-mono" data-action="clear-partner">비교 초기화</button>
       </div>
     `;
 

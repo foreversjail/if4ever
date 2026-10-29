@@ -318,7 +318,7 @@ export function buildEngineContext(engine, appState) {
 export async function computeEngineOutput(engineOrId, appState) {
   const engine = typeof engineOrId === 'string' ? getEngineById(engineOrId) : engineOrId;
   if (!engine || typeof engine.compute !== 'function') {
-    return '[오류: 존재하지 않는 역학 엔진 슬러그입니다.]';
+    return '오류: 존재하지 않는 역학 엔진 슬러그입니다.';
   }
 
   const ctx = buildEngineContext(engine, appState);

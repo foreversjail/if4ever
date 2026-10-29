@@ -79,9 +79,9 @@ export const westTransitEngine = {
     wrapper.className = 'slot-panel';
     wrapper.innerHTML = `
       <div class="slot-header">
-        <span class="slot-title">[서양 트랜짓(Western Transit) 교차 설정 — 출생(Natal) 대비 점사/트랜짓 시각(Horary) 비교]</span>
+        <span class="slot-title">서양 트랜짓(Western Transit) 교차 설정 — 출생(Natal) 대비 점사/트랜짓 시각(Horary) 비교</span>
         <button type="button" class="btn-mono" data-action="transit-now">
-          [⏱️ 트랜짓 시각 Now 즉시 갱신]
+          트랜짓 시각 Now 즉시 갱신
         </button>
       </div>
       <div class="slot-row" style="display:flex; flex-wrap:wrap; gap:12px; align-items:center;">

@@ -39,15 +39,15 @@ export const meihuaEngine = {
     wrapper.className = 'slot-panel';
     wrapper.innerHTML = `
       <div class="slot-header">
-        <span class="slot-title">[매화역수 작괘(作卦) 모드 및 수리 입력]</span>
+        <span class="slot-title">매화역수 작괘(作卦) 모드 및 수리 입력</span>
         <div class="slot-inline-radios">
           <label class="radio-chip">
             <input type="radio" name="meihua-cast-mode" value="time" ${!isNumbers ? 'checked' : ''} />
-            <span>[시간 작괘 (연지+월+일+시)]</span>
+            <span>시간 작괘 (연지+월+일+시)</span>
           </label>
           <label class="radio-chip">
             <input type="radio" name="meihua-cast-mode" value="numbers" ${isNumbers ? 'checked' : ''} />
-            <span>[후천 숫자 작괘 (상괘·하괘·동효 숫자 직접 입력)]</span>
+            <span>후천 숫자 작괘 (상괘·하괘·동효 숫자 직접 입력)</span>
           </label>
         </div>
       </div>
@@ -71,8 +71,8 @@ export const meihuaEngine = {
         isNumbers
           ? `
         <div class="control-cluster">
-          <button type="button" class="btn-mono" data-mh-action="sum-ul">[동효수 = 상괘수+하괘수 자동세팅]</button>
-          <button type="button" class="btn-mono" data-mh-action="crypto-nums">[🎲 진성 난수 3수 자동 생성]</button>
+          <button type="button" class="btn-mono" data-mh-action="sum-ul">동효수 = 상괘수+하괘수 자동세팅</button>
+          <button type="button" class="btn-mono" data-mh-action="crypto-nums">진성 난수 3수 자동 생성</button>
         </div>
       `
           : ''

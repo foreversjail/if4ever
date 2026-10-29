@@ -145,9 +145,9 @@ export const liuyaoEngine = {
 
     wrapper.innerHTML = `
       <div class="slot-header">
-        <span class="slot-title">[육효 삼전기괘(三錢起卦) 컨트롤 — 앞면(3) / 뒷면(2)]</span>
+        <span class="slot-title">육효 삼전기괘(三錢起卦) 컨트롤 — 앞면(3) / 뒷면(2)</span>
         <button type="button" class="btn-mono btn-solid" data-action="crypto-toss">
-          [🪙 삼전기괘 자동 던지기 (진성 난수 crypto.getRandomValues)]
+          삼전기괘 자동 던지기 (진성 난수 crypto.getRandomValues)
         </button>
       </div>
       <div class="slot-grid-6">

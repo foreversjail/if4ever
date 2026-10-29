@@ -20,10 +20,10 @@ function buildVedicEngineVariant({ no, titleKo, isPrashna }) {
       wrapper.className = 'slot-panel';
       wrapper.innerHTML = `
         <div class="slot-header">
-          <span class="slot-title">[인도 베딕 점성술(Jyotish) — Lahiri 항성황도 · Whole Sign · D1/D9 · Vimshottari 설정]</span>
+          <span class="slot-title">인도 베딕 점성술(Jyotish) — Lahiri 항성황도 · Whole Sign · D1/D9 · Vimshottari 설정</span>
           ${
             isPrashna
-              ? '<button type="button" class="btn-mono" data-action="vedic-now">[⏱️ 프라슈나 점사 시각 Now 즉시 갱신]</button>'
+              ? '<button type="button" class="btn-mono" data-action="vedic-now">프라슈나 점사 시각 Now 즉시 갱신</button>'
               : ''
           }
         </div>

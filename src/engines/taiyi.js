@@ -393,8 +393,8 @@ export const taiyiEngine = {
     wrapper.className = 'slot-panel';
     wrapper.innerHTML = `
       <div class="slot-header">
-        <span class="slot-title">[태을신수(太乙神數) 오원육기 · 72국 · 십육신 포국 설정]</span>
-        <button type="button" class="btn-mono" data-action="taiyi-now">[⏱️ 점사 시각 Now 즉시 갱신]</button>
+        <span class="slot-title">태을신수(太乙神數) 오원육기 · 72국 · 십육신 포국 설정</span>
+        <button type="button" class="btn-mono" data-action="taiyi-now">점사 시각 Now 즉시 갱신</button>
       </div>
       <div class="slot-row" style="display:flex; flex-wrap:wrap; gap:12px; align-items:center;">
         <span class="field-tag">기준 시각:</span>

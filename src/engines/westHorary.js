@@ -85,9 +85,9 @@ export const westHoraryEngine = {
     wrapper.className = 'slot-panel';
     wrapper.innerHTML = `
       <div class="slot-header">
-        <span class="slot-title">[서양 고전 호라리(Classical Horary) 설정 — 기본값: Regiomontanus · 고전 7행성 룰러십]</span>
+        <span class="slot-title">서양 고전 호라리(Classical Horary) 설정 — 기본값: Regiomontanus · 고전 7행성 룰러십</span>
         <button type="button" class="btn-mono" data-action="horary-now">
-          [⏱️ 점사 시각 Now 즉시 갱신]
+          점사 시각 Now 즉시 갱신
         </button>
       </div>
       <div class="slot-row" style="display:flex; flex-wrap:wrap; gap:12px; align-items:center;">
