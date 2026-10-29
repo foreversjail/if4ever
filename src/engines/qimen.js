@@ -1,18 +1,26 @@
+import { MakeTime, SearchSunLongitude } from 'astronomy-engine';
+import {
+  calculateSolarTime,
+  civilPartsToEpochMs,
+  epochMsToCivilParts,
+  formatCivilParts,
+  resolveZiHourPillarDates,
+} from '../core/solarTime.js';
 import { refreshHoraryNow } from '../core/state.js';
 import {
   BRANCHES,
-  BRANCH_INFO,
   ELEMENT_CONTROLS,
   ELEMENT_GENERATES,
   STEMS,
-  STEM_INFO,
   computeExactFourPillars,
   getSeasonalStrength,
+  gregorianToJdn,
 } from './hexagramsData.js';
 import { getTwelveStage, getXunKongBranches } from './saju.js';
 
 /**
  * 24 Solar Terms Qimen Ju Table (15° slices of apparent solar longitude λ☉)
+ * Ordered from Dongzhi (index 0..11 = YANG) to Xiazhi..Daxue (index 12..23 = YIN)
  * [startLon, nameKo, nameHanja, type ('YANG'|'YIN'), [shangYuan, zhongYuan, xiaYuan]]
  */
 const QIMEN_JIEQI_TABLE = [
@@ -27,7 +35,7 @@ const QIMEN_JIEQI_TABLE = [
   [30, '곡우', '谷雨', 'YANG', [5, 2, 8]],
   [45, '입하', '立夏', 'YANG', [4, 1, 7]],
   [60, '소만', '小滿', 'YANG', [5, 2, 8]],
-  [75, '망종', '芒種', 'YANG', 'MANGZHONG', [6, 3, 9]],
+  [75, '망종', '芒種', 'YANG', [6, 3, 9]],
   [90, '하지', '夏至', 'YIN', [9, 3, 6]],
   [105, '소서', '小暑', 'YIN', [8, 2, 5]],
   [120, '대서', '大暑', 'YIN', [7, 1, 4]],
@@ -40,12 +48,13 @@ const QIMEN_JIEQI_TABLE = [
   [225, '입동', '立冬', 'YIN', [6, 9, 3]],
   [240, '소설', '小雪', 'YIN', [5, 8, 2]],
   [255, '대설', '大雪', 'YIN', [4, 7, 1]],
-].map((row) => ({
+].map((row, idx) => ({
+  idx,
   startLon: row[0],
   nameKo: row[1],
   nameHanja: row[2],
   dunType: row[3],
-  juTriplet: Array.isArray(row[4]) ? row[4] : row[5],
+  juTriplet: row[4],
 }));
 
 const JIAZI_60 = Array.from({ length: 60 }, (_, i) => `${STEMS[i % 10]}${BRANCHES[i % 12]}`);
@@ -62,8 +71,12 @@ const PALACE_META = {
   9: { num: 9, gua: '리(離)', element: '火', dir: '정남(南)', mainBranch: '午', branches: ['午'], origStar: '천영(天英)', origStarEl: '火', origDoor: '경문(景門)', origDoorEl: '火' },
 };
 
-// Clockwise 8 outer palaces ring: N(1) -> NE(8) -> E(3) -> SE(4) -> S(9) -> SW(2) -> W(7) -> NW(6)
-const RING_8 = [1, 8, 3, 4, 9, 2, 7, 6];
+// 규칙 1: 시계방향 외곽 8궁 고정 회전 궤도 (전반·轉盤 기준)
+// 구성: [천봉(1), 천임(8), 천충(3), 천보(4), 천영(9), 천예/천금(2), 천주(7), 천심(6)]
+// 팔문: [휴문(1), 생문(8), 상문(3), 두문(4), 경문(9), 사문(2), 경문(7), 개문(6)]
+export const RING = [1, 8, 3, 4, 9, 2, 7, 6];
+const RING_8 = RING;
+
 const QI_YI_SEQ = ['戊', '己', '庚', '辛', '壬', '癸', '丁', '丙', '乙'];
 const EIGHT_GODS = [
   '직부(直符)',
@@ -77,12 +90,12 @@ const EIGHT_GODS = [
 ];
 
 const XUN_LEADERS = {
-  0: { name: '갑자(甲子)', yi: '戊', leaderBranchIdx: 0 },
-  10: { name: '갑술(甲戌)', yi: '己', leaderBranchIdx: 10 },
-  20: { name: '갑신(甲申)', yi: '庚', leaderBranchIdx: 8 },
-  30: { name: '갑오(甲午)', yi: '辛', leaderBranchIdx: 6 },
-  40: { name: '갑진(甲辰)', yi: '壬', leaderBranchIdx: 4 },
-  50: { name: '갑인(甲寅)', yi: '癸', leaderBranchIdx: 2 },
+  0: { ganZhi: '甲子', name: '갑자(甲子)', yi: '戊', leaderBranchIdx: 0 },
+  10: { ganZhi: '甲戌', name: '갑술(甲戌)', yi: '己', leaderBranchIdx: 10 },
+  20: { ganZhi: '甲申', name: '갑신(甲申)', yi: '庚', leaderBranchIdx: 8 },
+  30: { ganZhi: '甲午', name: '갑오(甲午)', yi: '辛', leaderBranchIdx: 6 },
+  40: { ganZhi: '甲辰', name: '갑진(甲辰)', yi: '壬', leaderBranchIdx: 4 },
+  50: { ganZhi: '甲寅', name: '갑인(甲寅)', yi: '癸', leaderBranchIdx: 2 },
 };
 
 function mod9Palace(n) {
@@ -102,19 +115,117 @@ function findJieqiBySunLon(sunLon) {
   return QIMEN_JIEQI_TABLE.find((j) => j.startLon === sliceStart) || QIMEN_JIEQI_TABLE[0];
 }
 
+const solsticeAnchorCache = new Map();
+
 /**
- * Determines Dun Type, Jieqi, Yuan (상/중/하원), and Ju Number (1..9)
- * Supports both Chaibu (차보법 — default) and Chaojie (초접치윤법)
+ * Computes exact Solstice (夏至 90° / 冬至 270°) Shangyuan Futou anchor for orthodox Zhiyun (超接置閏法).
+ * Under the classical rule ("超神達九日或九日以上，於芒種·大雪後置閏"), each Solstice's Shangyuan
+ * Futou (甲子·己卯·甲午·己酉, where (JDN + 49) % 15 === 0) uniquely satisfies -6 <= (solJdn - startFutouJdn) <= 8.
  */
-function resolveQimenJu(solarCalc, pillars, method = 'chaibu') {
+function getSolsticeZhiyunAnchor(year, isSummer, utcOffset = 9) {
+  const tz = Number.isFinite(Number(utcOffset)) ? Number(utcOffset) : 9;
+  const cacheKey = `${year}:${isSummer ? 1 : 0}:${tz}`;
+  if (solsticeAnchorCache.has(cacheKey)) {
+    return solsticeAnchorCache.get(cacheKey);
+  }
+
+  const targetLon = isSummer ? 90 : 270;
+  const approxMonth0 = isSummer ? 5 : 11;
+  const startUtc = new Date(Date.UTC(year, approxMonth0, 1, 0, 0, 0));
+  const astroEvent = SearchSunLongitude(targetLon, MakeTime(startUtc), 40);
+  const localMs = astroEvent.date.getTime() + Math.round(tz * 3600 * 1000);
+  const parts = epochMsToCivilParts(localMs);
+  const solJdn = gregorianToJdn(parts.year, parts.month, parts.day);
+
+  // Unique delta in [-6, +8] such that ((solJdn - delta + 49) % 15 === 0)
+  const delta = ((((solJdn + 49 + 6) % 15) + 15) % 15) - 6;
+  const startFutouJdn = solJdn - delta;
+
+  const anchor = {
+    year,
+    isSummer,
+    solJdn,
+    startFutouJdn,
+    chaoAtSolstice: delta,
+    baseIdx: isSummer ? 12 : 0,
+  };
+  solsticeAnchorCache.set(cacheKey, anchor);
+  return anchor;
+}
+
+function findJieqiLocalJdnNear(targetLon, refJdn, utcOffset = 9) {
+  const tz = Number.isFinite(Number(utcOffset)) ? Number(utcOffset) : 9;
+  // JDN 2440588 = 1970-01-01
+  const approxUtcMs = (refJdn - 2440588 - 28) * 86400000;
+  const startUtc = new Date(approxUtcMs);
+  const astroEvent = SearchSunLongitude(targetLon, MakeTime(startUtc), 60);
+  if (!astroEvent) return refJdn;
+  const localMs = astroEvent.date.getTime() + Math.round(tz * 3600 * 1000);
+  const parts = epochMsToCivilParts(localMs);
+  return gregorianToJdn(parts.year, parts.month, parts.day);
+}
+
+/**
+ * Applies optional Qimen-specific time correction mode to prevent unintended Hour Pillar shifts.
+ * - 'global': follows global header setting (solarCalc as-is)
+ * - 'korea30': applies fixed -30m00s (127.5°E Korean historical mean offset without Equation of Time)
+ * - 'standard': uses raw civil standard clock (0m00s offset)
+ */
+export function resolveQimenSolarCalc(solarCalc, timeMode = 'global') {
+  if (!timeMode || timeMode === 'global') {
+    return solarCalc;
+  }
+  const ziMode = solarCalc.ziResolution?.ziHourMode || 'yajasi';
+  if (timeMode === 'standard') {
+    return calculateSolarTime({
+      ...solarCalc.civilParts,
+      latitude: solarCalc.latitude,
+      longitude: solarCalc.longitude,
+      utcOffset: solarCalc.utcOffset,
+      useTrueSolarTime: false,
+      ziHourMode: ziMode,
+    });
+  }
+  if (timeMode === 'korea30') {
+    const civilWallMs = civilPartsToEpochMs(solarCalc.civilParts);
+    const fixedOffsetSec = -1800; // -30분 00초 고정 보정
+    const effectiveParts = epochMsToCivilParts(civilWallMs + fixedOffsetSec * 1000);
+    const ziResolution = resolveZiHourPillarDates(effectiveParts, ziMode);
+    return {
+      ...solarCalc,
+      effectiveParts,
+      useTrueSolarTime: true,
+      appliedCorrectionSeconds: fixedOffsetSec,
+      ziResolution,
+      formatted: {
+        ...solarCalc.formatted,
+        effective: formatCivilParts(effectiveParts),
+        appliedOffsetKo: '-30분 00초 (동경 127.5° 고정)',
+      },
+    };
+  }
+  return solarCalc;
+}
+
+/**
+ * Determines Dun Type, Jieqi, Yuan (상/중/하원), and Ju Number (1..9).
+ * Default is 'zhiyun' (정통 치윤법 / 초접치윤법); also supports 'chaibu' (절보법 / 차보법).
+ */
+export function resolveQimenJu(solarCalc, pillars, method = 'zhiyun') {
+  const normMethod = method === 'chaibu' ? 'chaibu' : 'zhiyun';
   const sunLon = ((solarCalc.astronomy.sunApparentLongitude % 360) + 360) % 360;
   const currentJieqi = findJieqiBySunLon(sunLon);
-  const dayIdx60 = JIAZI_60.indexOf(pillars.day.ganZhi);
+
+  const dp = solarCalc.ziResolution.dayPillarParts;
+  const dayJdn = gregorianToJdn(dp.year, dp.month, dp.day);
+  const dayIdx60 = (((dayJdn + 49) % 60) + 60) % 60;
   const futouIdx60 = Math.floor(dayIdx60 / 5) * 5;
   const futouGanZhi = JIAZI_60[futouIdx60];
   const futouBranch = BRANCHES[futouIdx60 % 12];
+  const shangYuanIdx60 = Math.floor(dayIdx60 / 15) * 15;
+  const shangYuanGanZhi = JIAZI_60[shangYuanIdx60];
 
-  let yuanIdx = 0; // 0=상원, 1=중원, 2=하원
+  let yuanIdx = 0; // 0=상원(子午卯酉), 1=중원(寅申巳亥), 2=하원(辰戌丑未)
   let yuanLabel = '상원(上元)';
   if (['寅', '申', '巳', '亥'].includes(futouBranch)) {
     yuanIdx = 1;
@@ -125,30 +236,43 @@ function resolveQimenJu(solarCalc, pillars, method = 'chaibu') {
   }
 
   let activeJieqi = currentJieqi;
-  let methodDetail = `차보법(拆補法 — 현 절기[${currentJieqi.nameKo}] 내 일진 부두[${futouGanZhi}] 직결)`;
+  let methodDetail = `절보법(拆補法 — 천문 절기[${currentJieqi.nameKo}] 내 일진 부두[${futouGanZhi}] 직결)`;
 
-  if (method === 'chaojie') {
-    // 초접법: 15일(3원 = 갑자/기묘/갑오/기유 상원 부두 기점) 주기와 현재 태양 황경의 절기 진행일수 비교
-    const degIntoJieqi = (sunLon - currentJieqi.startLon + 360) % 360;
-    const daysIntoJieqi = degIntoJieqi / 0.9856;
-    const daysInto15Cycle = dayIdx60 % 15;
-    const chaoDays = daysInto15Cycle - daysIntoJieqi;
+  if (normMethod === 'zhiyun') {
+    const tz = solarCalc.utcOffset ?? 9;
+    const y = dp.year;
+    const anchors = [
+      getSolsticeZhiyunAnchor(y - 1, true, tz),
+      getSolsticeZhiyunAnchor(y - 1, false, tz),
+      getSolsticeZhiyunAnchor(y, true, tz),
+      getSolsticeZhiyunAnchor(y, false, tz),
+      getSolsticeZhiyunAnchor(y + 1, true, tz),
+    ];
 
-    if (chaoDays > 9 && (currentJieqi.nameKo === '망종' || currentJieqi.nameKo === '대설')) {
-      methodDetail = `초접치윤법(超接置閏法 — 초신 ${chaoDays.toFixed(1)}일 누적 → 윤기[置閏] 발동, ${currentJieqi.nameKo} 절기 중첩 적용, 부두 ${futouGanZhi})`;
-    } else if (daysIntoJieqi < 4.5 && daysInto15Cycle >= 10) {
-      // 절입은 이미 지났으나 이전 절기 하원 잔여일이 끝나지 않은 접기(接氣) 구간 -> 이전 절기 적용
-      const prevSlice = (currentJieqi.startLon - 15 + 360) % 360;
-      activeJieqi = findJieqiBySunLon(prevSlice);
-      methodDetail = `초접법(超接法 — 접기[接氣] 구간: 절입 후 ${daysIntoJieqi.toFixed(1)}일 경과, 전 절기[${activeJieqi.nameKo}] ${yuanLabel} 계승, 부두 ${futouGanZhi})`;
-    } else if (daysIntoJieqi > 10.5 && daysInto15Cycle < 5) {
-      // 절입 전이나 다음 상원 부두가 먼저 도래한 초신(超神) 구간 -> 다음 절기 선행 적용
-      const nextSlice = (currentJieqi.startLon + 15) % 360;
-      activeJieqi = findJieqiBySunLon(nextSlice);
-      methodDetail = `초접법(超接法 — 초신[超神] 구간: 다음 절기[${activeJieqi.nameKo}] ${yuanLabel} 선행 적용, 부두 ${futouGanZhi})`;
+    let activeAnchor = anchors[0];
+    for (let i = 0; i < anchors.length - 1; i += 1) {
+      if (dayJdn >= anchors[i].startFutouJdn && dayJdn < anchors[i + 1].startFutouJdn) {
+        activeAnchor = anchors[i];
+        break;
+      }
+    }
+
+    const offsetDays = dayJdn - activeAnchor.startFutouJdn;
+    const slot15 = Math.floor(offsetDays / 15);
+    const isIntercalary = slot15 >= 12;
+    const jieqiTableIdx = activeAnchor.baseIdx + Math.min(slot15, 11);
+    activeJieqi = QIMEN_JIEQI_TABLE[jieqiTableIdx];
+
+    const slotStartJdn = activeAnchor.startFutouJdn + slot15 * 15;
+    if (isIntercalary) {
+      methodDetail = `치윤법(置閏法 — 윤기[置閏]: ${activeJieqi.nameKo} 삼원 중첩 적용, 상원부두 ${shangYuanGanZhi} · 현부두 ${futouGanZhi})`;
     } else {
-      const tag = chaoDays >= 0 ? `초신 약 ${chaoDays.toFixed(1)}일` : `접기 약 ${Math.abs(chaoDays).toFixed(1)}일`;
-      methodDetail = `초접법(超接法 — ${tag}, ${activeJieqi.nameKo} ${yuanLabel}, 부두 ${futouGanZhi})`;
+      const jieqiJdn = findJieqiLocalJdnNear(activeJieqi.startLon, slotStartJdn, tz);
+      const diffDays = jieqiJdn - slotStartJdn;
+      let phaseTag = '정수(正授)';
+      if (diffDays > 0) phaseTag = `초신(超神 ${diffDays}일)`;
+      else if (diffDays < 0) phaseTag = `접기(接氣 ${Math.abs(diffDays)}일)`;
+      methodDetail = `치윤법(置閏法 — ${phaseTag}, ${activeJieqi.nameKo} ${yuanLabel}, 상원부두 ${shangYuanGanZhi} · 현부두 ${futouGanZhi})`;
     }
   }
 
@@ -156,6 +280,7 @@ function resolveQimenJu(solarCalc, pillars, method = 'chaibu') {
   const isYangDun = activeJieqi.dunType === 'YANG';
 
   return {
+    method: normMethod,
     isYangDun,
     dunLabel: isYangDun ? `양둔(陽遁) ${juNumber}국` : `음둔(陰遁) ${juNumber}국`,
     juNumber,
@@ -164,6 +289,7 @@ function resolveQimenJu(solarCalc, pillars, method = 'chaibu') {
     yuanIdx,
     yuanLabel,
     futouGanZhi,
+    shangYuanGanZhi,
     methodDetail,
   };
 }
@@ -273,14 +399,14 @@ function evaluateQimenFormations(pNum, hStems, eStems, doorObj, starObj, pillars
 }
 
 /**
- * Full 9-Palace Rotatingの時家奇門 (전반기문) Board Builder
+ * Full 9-Palace Rotating 時家奇門 (전반 시가기문) Board Builder
  */
-function computeQimenChart(solarCalc, method = 'chaibu') {
+export function computeQimenChart(solarCalc, method = 'zhiyun') {
   const pillars = computeExactFourPillars(solarCalc);
   const juInfo = resolveQimenJu(solarCalc, pillars, method);
   const { isYangDun, juNumber } = juInfo;
 
-  // 1. Earth Plate (지반 삼기육의 1..9)
+  // 1. 지반 육의삼기(무기경신임계정병을): 낙서구궁 숫자 순행(양둔 1→9) / 역행(음둔 9→1)
   const earthPlate = {};
   const stemToEarthPalace = {};
   for (let i = 0; i < 9; i += 1) {
@@ -290,33 +416,41 @@ function computeQimenChart(solarCalc, method = 'chaibu') {
     stemToEarthPalace[stem] = p;
   }
 
-  // 2. Hour Xun Leader (순수), Zhifu (직부), Zhishi (직사)
+  const earthStemsDisplay = {};
+  for (let p = 1; p <= 9; p += 1) {
+    if (p === 2) earthStemsDisplay[p] = [earthPlate[2], earthPlate[5]];
+    else earthStemsDisplay[p] = [earthPlate[p]];
+  }
+
+  // 2. 시주 순수(旬首) 및 직부성(直符星) · 직사문(直使門) 도출 (중5궁은 곤2궁 기궁)
   const hourIdx60 = JIAZI_60.indexOf(pillars.hour.ganZhi);
   const xunBase = Math.floor(hourIdx60 / 10) * 10;
   const xunInfo = XUN_LEADERS[xunBase];
-  const xunSteps = hourIdx60 - xunBase; // 0..9
+  const xunSteps = (pillars.hour.branchIdx - xunInfo.leaderBranchIdx + 12) % 12;
 
   const origXunPalaceRaw = stemToEarthPalace[xunInfo.yi]; // 1..9
   const origStarPalace = origXunPalaceRaw === 5 ? 2 : origXunPalaceRaw;
-  const zhifuStar = PALACE_META[origXunPalaceRaw].origStar; // 천금 if 5
+  const zhifuStar = PALACE_META[origXunPalaceRaw].origStar; // 천금(天禽) if 5
   const zhishiDoorPalace = origXunPalaceRaw === 5 ? 2 : origXunPalaceRaw;
-  const zhishiDoor = PALACE_META[zhishiDoorPalace].origDoor;
+  const zhishiDoor = PALACE_META[zhishiDoorPalace].origDoor; // 사문(死門) if 5
 
-  // 3. Heaven Plate (천반 구성 + 천반간 회전)
-  const effectiveHourStem = pillars.hour.stem === '甲' ? xunInfo.yi : pillars.hour.stem;
+  // 3. 직부성 및 구성(9 Stars) + 천반간 이동 (RING = [1, 8, 3, 4, 9, 2, 7, 6] 외곽 궤도 회전)
+  const effectiveHourStem =
+    pillars.hour.stem === '甲' || pillars.hour.ganZhi === xunInfo.ganZhi
+      ? xunInfo.yi
+      : pillars.hour.stem;
   const targetStemEarthPalaceRaw = stemToEarthPalace[effectiveHourStem];
   const starDestPalace = targetStemEarthPalaceRaw === 5 ? 2 : targetStemEarthPalaceRaw;
 
-  const shiftStarRing =
-    (RING_8.indexOf(starDestPalace) - RING_8.indexOf(origStarPalace) + 8) % 8;
+  const origStarRingIdx = RING.indexOf(origStarPalace);
+  const destStarRingIdx = RING.indexOf(starDestPalace);
 
   const heavenStars = {};
   const heavenStems = {};
-  const earthStemsDisplay = {};
 
-  for (let r = 0; r < 8; r += 1) {
-    const destP = RING_8[(r + shiftStarRing) % 8];
-    const srcP = RING_8[r];
+  for (let i = 0; i < 8; i += 1) {
+    const srcP = RING[(origStarRingIdx + i) % 8];
+    const destP = RING[(destStarRingIdx + i) % 8];
 
     const starLabel =
       srcP === 2
@@ -333,23 +467,21 @@ function computeQimenChart(solarCalc, method = 'chaibu') {
       srcP === 2 ? [earthPlate[2], earthPlate[5]] : [earthPlate[srcP]];
   }
 
-  for (let p = 1; p <= 9; p += 1) {
-    if (p === 2) earthStemsDisplay[p] = [earthPlate[2], earthPlate[5]];
-    else earthStemsDisplay[p] = [earthPlate[p]];
-  }
-
-  // 4. Door Plate (인반 팔문 회전)
+  // 4. 직사문 및 팔문(8 Doors) 이동
+  // 직사문 낙궁은 구궁 숫자(1~9, 5궁 포함)로 양둔(+steps) / 음둔(-steps) 계산 후 5궁이면 2궁 기궁,
+  // 이후 나머지 7문은 RING = [1, 8, 3, 4, 9, 2, 7, 6] 궤도를 따라 시계방향 배치
   const doorDestRaw = isYangDun
     ? mod9Palace(origXunPalaceRaw + xunSteps)
     : mod9Palace(origXunPalaceRaw - xunSteps);
   const doorDestPalace = doorDestRaw === 5 ? 2 : doorDestRaw;
-  const shiftDoorRing =
-    (RING_8.indexOf(doorDestPalace) - RING_8.indexOf(zhishiDoorPalace) + 8) % 8;
+
+  const origDoorRingIdx = RING.indexOf(zhishiDoorPalace);
+  const destDoorRingIdx = RING.indexOf(doorDestPalace);
 
   const doorPlate = {};
-  for (let r = 0; r < 8; r += 1) {
-    const destP = RING_8[(r + shiftDoorRing) % 8];
-    const srcP = RING_8[r];
+  for (let i = 0; i < 8; i += 1) {
+    const srcP = RING[(origDoorRingIdx + i) % 8];
+    const destP = RING[(destDoorRingIdx + i) % 8];
     doorPlate[destP] = {
       name: PALACE_META[srcP].origDoor,
       element: PALACE_META[srcP].origDoorEl,
@@ -357,17 +489,18 @@ function computeQimenChart(solarCalc, method = 'chaibu') {
     };
   }
 
-  // 5. Eight Gods Plate (신반 팔신 — 직부 낙궁 기점 양순/음역)
+  // 5. 팔신(8 Gods) 배치 — 직부성이 이동한 starDestPalace에 '직부'를 두고 양둔 정방향 / 음둔 역방향 RING 회전
   const godPlate = {};
-  const startGodRingIdx = RING_8.indexOf(starDestPalace);
+  const startGodRingIdx = RING.indexOf(starDestPalace);
   for (let g = 0; g < 8; g += 1) {
     const rIdx = isYangDun ? (startGodRingIdx + g) % 8 : (startGodRingIdx - g + 8) % 8;
-    godPlate[RING_8[rIdx]] = EIGHT_GODS[g];
+    godPlate[RING[rIdx]] = EIGHT_GODS[g];
   }
 
-  // 6. Hidden Stems (암간 暗干 — 시천간 입 직사궁[복음 시 중5궁] 후 양순/음역 비포)
-  const anganStartPalace =
-    earthPlate[doorDestPalace] === effectiveHourStem ? 5 : doorDestPalace;
+  // 6. 암간(暗干) — 시천간 입 직사궁(지반간과 동일 복음 시 중5궁 입중) 후 양순/음역 비포
+  const anganStartPalace = earthStemsDisplay[doorDestPalace].includes(effectiveHourStem)
+    ? 5
+    : doorDestPalace;
   const startYiIdx = QI_YI_SEQ.indexOf(effectiveHourStem);
   const hiddenStems = {};
   for (let step = 0; step < 9; step += 1) {
@@ -377,13 +510,12 @@ function computeQimenChart(solarCalc, method = 'chaibu') {
     hiddenStems[p] = QI_YI_SEQ[(startYiIdx + step) % 9];
   }
 
-  // 7. Kongwang & Yima
+  // 7. 공망 & 역마
   const dayKong = getXunKongBranches(pillars.day.stem, pillars.day.branch);
   const hourKong = getXunKongBranches(pillars.hour.stem, pillars.hour.branch);
   const dayYima = getYimaBranch(pillars.day.branch);
   const hourYima = getYimaBranch(pillars.hour.branch);
 
-  // Locate Heaven Stem palace helper (for 용신 낙궁 요약)
   const findHeavenStemPalace = (stem) => {
     const lookupStem = stem === '甲' ? xunInfo.yi : stem;
     for (const p of RING_8) {
@@ -407,9 +539,12 @@ function computeQimenChart(solarCalc, method = 'chaibu') {
     pillars,
     juInfo,
     xunInfo,
+    xunSteps,
+    origXunPalaceRaw,
     zhifuStar,
     starDestPalace,
     zhishiDoor,
+    doorDestRaw,
     doorDestPalace,
     earthPlate,
     earthStemsDisplay,
@@ -436,11 +571,15 @@ function computeQimenChart(solarCalc, method = 'chaibu') {
 function buildQimenEngineVariant({ titleKo, isHorary }) {
   return {
     defaultOptions: {
-      method: 'chaibu',
+      juMethod: 'zhiyun',
+      timeMode: 'global',
     },
 
     renderControls(container, options, updateOptions) {
-      const method = options.method || 'chaibu';
+      const rawMethod = options.juMethod || options.method || 'zhiyun';
+      const juMethod = rawMethod === 'chaibu' ? 'chaibu' : 'zhiyun';
+      const timeMode = options.timeMode || 'global';
+
       const wrapper = document.createElement('div');
       wrapper.className = 'slot-panel';
       wrapper.innerHTML = `
@@ -456,11 +595,25 @@ function buildQimenEngineVariant({ titleKo, isHorary }) {
           <div class="slot-control-block">
             <span class="field-tag">정국(定局) 방식:</span>
             <div class="segmented-group">
-              <button type="button" class="segmented-btn ${method === 'chaibu' ? 'is-active' : ''}" data-method="chaibu">
-                차보법 (拆補法 — 기본 정밀 절기+부두)
+              <button type="button" class="segmented-btn ${juMethod === 'zhiyun' ? 'is-active' : ''}" data-ju-method="zhiyun">
+                치윤법 (置閏法 — 정통 초접치윤 기본)
               </button>
-              <button type="button" class="segmented-btn ${method === 'chaojie' ? 'is-active' : ''}" data-method="chaojie">
-                초접법 (超接置閏法 — 초신·접기·윤기)
+              <button type="button" class="segmented-btn ${juMethod === 'chaibu' ? 'is-active' : ''}" data-ju-method="chaibu">
+                절보법 (拆補法 — 절입시각 직결)
+              </button>
+            </div>
+          </div>
+          <div class="slot-control-block">
+            <span class="field-tag">시주(時柱) 시간 보정:</span>
+            <div class="segmented-group">
+              <button type="button" class="segmented-btn ${timeMode === 'global' ? 'is-active' : ''}" data-time-mode="global">
+                전역 설정 연동
+              </button>
+              <button type="button" class="segmented-btn ${timeMode === 'korea30' ? 'is-active' : ''}" data-time-mode="korea30">
+                한국 동경시 (-30분 고정)
+              </button>
+              <button type="button" class="segmented-btn ${timeMode === 'standard' ? 'is-active' : ''}" data-time-mode="standard">
+                표준시 (무보정)
               </button>
             </div>
           </div>
@@ -473,9 +626,15 @@ function buildQimenEngineVariant({ titleKo, isHorary }) {
         });
       }
 
-      wrapper.querySelectorAll('[data-method]').forEach((btn) => {
+      wrapper.querySelectorAll('[data-ju-method]').forEach((btn) => {
         btn.addEventListener('click', () => {
-          updateOptions({ method: btn.getAttribute('data-method') });
+          updateOptions({ juMethod: btn.getAttribute('data-ju-method') });
+        });
+      });
+
+      wrapper.querySelectorAll('[data-time-mode]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          updateOptions({ timeMode: btn.getAttribute('data-time-mode') });
         });
       });
 
@@ -483,15 +642,27 @@ function buildQimenEngineVariant({ titleKo, isHorary }) {
     },
 
     compute(ctx) {
-      const solarCalc = isHorary ? ctx.horarySolar : ctx.natalSolar;
-      const method = ctx.options?.method || 'chaibu';
+      const baseSolar = isHorary ? ctx.horarySolar : ctx.natalSolar;
+      const rawMethod = ctx.options?.juMethod || ctx.options?.method || 'zhiyun';
+      const method = rawMethod === 'chaibu' ? 'chaibu' : 'zhiyun';
+      const timeMode = ctx.options?.timeMode || 'global';
+      const solarCalc = resolveQimenSolarCalc(baseSolar, timeMode);
       const qm = computeQimenChart(solarCalc, method);
       const { pillars, juInfo, xunInfo } = qm;
+
+      let timeCorrectionDesc = ctx.useTrueSolarTime
+        ? `진태양시 ${solarCalc.formatted.rawTotalOffsetKo} 반영`
+        : '미적용(표준시)';
+      if (timeMode === 'korea30') {
+        timeCorrectionDesc = '한국 동경시 -30분 00초 고정 반영(균시차 제외)';
+      } else if (timeMode === 'standard') {
+        timeCorrectionDesc = '무보정 표준시(00분 기준)';
+      }
 
       const lines = [
         `${titleKo} (奇門遁甲 — 전통 절기 시가기문 회전식 전반)`,
         `- 기준 구분 및 성별: ${isHorary ? '점사 시각 기준 시점국(時點局)' : '출생 시각 기준 평생국(終身命盤)'} | ${ctx.genderLabel}`,
-        `- 적용 시각: ${solarCalc.formatted.effective} (표준시 ${solarCalc.formatted.civil}, 진태양시 보정: ${ctx.useTrueSolarTime ? `${solarCalc.formatted.rawTotalOffsetKo} 반영` : '미적용'}, 관측지: ${ctx.geo.label})`,
+        `- 적용 시각: ${solarCalc.formatted.effective} (표준시 ${solarCalc.formatted.civil}, 시간 보정: ${timeCorrectionDesc}, 관측지: ${ctx.geo.label})`,
         `- 절기 및 삼원 정국: ${juInfo.jieqi.nameKo}(${juInfo.jieqi.nameHanja}) ${juInfo.yuanLabel} [태양황경 ${solarCalc.astronomy.sunApparentLongitude.toFixed(4)}° | ${juInfo.methodDetail}]`,
         `- 사주 4기둥 (四柱): 연주 ${pillars.year.ganZhi} / 월주 ${pillars.month.ganZhi} / 일주 ${pillars.day.ganZhi} / 시주 ${pillars.hour.ganZhi}`,
         `- 순수(旬首) · 공망 · 역마: 시주 순수 [${xunInfo.name}${xunInfo.yi}] | 일공망(${qm.dayKong.join(', ')}) · 시공망(${qm.hourKong.join(', ')}) | 일역마(${qm.dayYima}) · 시역마(${qm.hourYima})`,
