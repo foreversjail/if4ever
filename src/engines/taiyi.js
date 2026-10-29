@@ -396,30 +396,34 @@ export const taiyiEngine = {
         <span class="slot-title">태을신수(太乙神數) 오원육기 · 72국 · 십육신 포국 설정</span>
         <button type="button" class="btn-mono" data-action="taiyi-now">점사 시각 Now 즉시 갱신</button>
       </div>
-      <div class="slot-row" style="display:flex; flex-wrap:wrap; gap:12px; align-items:center;">
-        <span class="field-tag">기준 시각:</span>
-        <div class="segmented-group">
-          <button type="button" class="segmented-btn ${timeSource === 'horary' ? 'is-active' : ''}" data-src="horary">
-            점사 시각 (시점 운세·국운·사건)
-          </button>
-          <button type="button" class="segmented-btn ${timeSource === 'natal' ? 'is-active' : ''}" data-src="natal">
-            출생 시각 (태을 명법 평생국)
-          </button>
+      <div class="slot-row slot-controls-row">
+        <div class="slot-control-block">
+          <span class="field-tag">기준 시각:</span>
+          <div class="segmented-group">
+            <button type="button" class="segmented-btn ${timeSource === 'horary' ? 'is-active' : ''}" data-src="horary">
+              점사 시각 (시점 운세·국운·사건)
+            </button>
+            <button type="button" class="segmented-btn ${timeSource === 'natal' ? 'is-active' : ''}" data-src="natal">
+              출생 시각 (태을 명법 평생국)
+            </button>
+          </div>
         </div>
-        <span class="field-tag">포국 단위:</span>
-        <div class="segmented-group">
-          <button type="button" class="segmented-btn ${boardScope === 'both' ? 'is-active' : ''}" data-scope="both">
-            시국+연국 병기 (기본)
-          </button>
-          <button type="button" class="segmented-btn ${boardScope === 'all4' ? 'is-active' : ''}" data-scope="all4">
-            연·월·일·시 4국 전수 출력
-          </button>
-          <button type="button" class="segmented-btn ${boardScope === 'hour' ? 'is-active' : ''}" data-scope="hour">
-            시국(時局) 단독
-          </button>
-          <button type="button" class="segmented-btn ${boardScope === 'year' ? 'is-active' : ''}" data-scope="year">
-            연국(年局) 단독
-          </button>
+        <div class="slot-control-block">
+          <span class="field-tag">포국 단위:</span>
+          <div class="segmented-group">
+            <button type="button" class="segmented-btn ${boardScope === 'both' ? 'is-active' : ''}" data-scope="both">
+              시국+연국 병기 (기본)
+            </button>
+            <button type="button" class="segmented-btn ${boardScope === 'all4' ? 'is-active' : ''}" data-scope="all4">
+              연·월·일·시 4국 전수 출력
+            </button>
+            <button type="button" class="segmented-btn ${boardScope === 'hour' ? 'is-active' : ''}" data-scope="hour">
+              시국(時局) 단독
+            </button>
+            <button type="button" class="segmented-btn ${boardScope === 'year' ? 'is-active' : ''}" data-scope="year">
+              연국(年局) 단독
+            </button>
+          </div>
         </div>
       </div>
     `;

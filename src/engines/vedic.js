@@ -27,15 +27,17 @@ function buildVedicEngineVariant({ titleKo, isPrashna }) {
               : ''
           }
         </div>
-        <div class="slot-row" style="display:flex; flex-wrap:wrap; gap:12px; align-items:center;">
-          <span class="field-tag">라후·케투(Rahu/Ketu) 교점 기준:</span>
-          <div class="segmented-group">
-            <button type="button" class="segmented-btn ${nodeMode === 'true' ? 'is-active' : ''}" data-node="true">
-              True Node (진교점 — 기본 정밀)
-            </button>
-            <button type="button" class="segmented-btn ${nodeMode === 'mean' ? 'is-active' : ''}" data-node="mean">
-              Mean Node (평균교점 — 고전 파라샤라 병용)
-            </button>
+        <div class="slot-row slot-controls-row">
+          <div class="slot-control-block">
+            <span class="field-tag">라후·케투(Rahu/Ketu) 교점 기준:</span>
+            <div class="segmented-group">
+              <button type="button" class="segmented-btn ${nodeMode === 'true' ? 'is-active' : ''}" data-node="true">
+                True Node (진교점 — 기본 정밀)
+              </button>
+              <button type="button" class="segmented-btn ${nodeMode === 'mean' ? 'is-active' : ''}" data-node="mean">
+                Mean Node (평균교점 — 고전 파라샤라 병용)
+              </button>
+            </div>
           </div>
           <span class="field-tag" style="opacity:0.8;">세차 기준: Lahiri (Chitrapaksha) 고정 | 하우스: Whole Sign</span>
         </div>

@@ -90,7 +90,7 @@ export const westHoraryEngine = {
           점사 시각 Now 즉시 갱신
         </button>
       </div>
-      <div class="slot-row" style="display:flex; flex-wrap:wrap; gap:12px; align-items:center;">
+      <div class="slot-row slot-controls-row">
         <label class="field-inline">
           <span class="field-tag">하우스 시스템:</span>
           <select class="input-mono" data-field="houseSystem">

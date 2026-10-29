@@ -452,15 +452,17 @@ function buildQimenEngineVariant({ titleKo, isHorary }) {
               : ''
           }
         </div>
-        <div class="slot-row" style="display:flex; flex-wrap:wrap; gap:12px; align-items:center;">
-          <span class="field-tag">정국(定局) 방식:</span>
-          <div class="segmented-group">
-            <button type="button" class="segmented-btn ${method === 'chaibu' ? 'is-active' : ''}" data-method="chaibu">
-              차보법 (拆補法 — 기본 정밀 절기+부두)
-            </button>
-            <button type="button" class="segmented-btn ${method === 'chaojie' ? 'is-active' : ''}" data-method="chaojie">
-              초접법 (超接置閏法 — 초신·접기·윤기)
-            </button>
+        <div class="slot-row slot-controls-row">
+          <div class="slot-control-block">
+            <span class="field-tag">정국(定局) 방식:</span>
+            <div class="segmented-group">
+              <button type="button" class="segmented-btn ${method === 'chaibu' ? 'is-active' : ''}" data-method="chaibu">
+                차보법 (拆補法 — 기본 정밀 절기+부두)
+              </button>
+              <button type="button" class="segmented-btn ${method === 'chaojie' ? 'is-active' : ''}" data-method="chaojie">
+                초접법 (超接置閏法 — 초신·접기·윤기)
+              </button>
+            </div>
           </div>
         </div>
       `;

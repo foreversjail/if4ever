@@ -84,12 +84,14 @@ export const westTransitEngine = {
           트랜짓 시각 Now 즉시 갱신
         </button>
       </div>
-      <div class="slot-row" style="display:flex; flex-wrap:wrap; gap:12px; align-items:center;">
-        <label class="field-inline">
+      <div class="slot-row slot-controls-row">
+        <div class="field-inline slot-datetime-group">
           <span class="field-tag">트랜짓 일자/시각:</span>
-          <input type="date" class="input-mono" data-field="transitDate" value="${appState.horary.date}" step="1" />
-          <input type="time" class="input-mono" data-field="transitTime" value="${appState.horary.time}" step="1" />
-        </label>
+          <div class="time-inputs-pair">
+            <input type="date" class="input-mono" data-field="transitDate" value="${appState.horary.date}" step="1" />
+            <input type="time" class="input-mono" data-field="transitTime" value="${appState.horary.time}" step="1" />
+          </div>
+        </div>
         <label class="field-inline">
           <span class="field-tag">네이탈 하우스:</span>
           <select class="input-mono" data-field="houseSystem">
@@ -103,8 +105,7 @@ export const westTransitEngine = {
           <span class="field-tag">교차 오브 한계(°):</span>
           <input
             type="number"
-            class="input-mono"
-            style="width:72px;"
+            class="input-mono orb-input"
             step="0.5"
             min="0.5"
             max="8"

@@ -746,24 +746,28 @@ function buildLiurenEngineVariant({ titleKo, isHorary }) {
               : ''
           }
         </div>
-        <div class="slot-row" style="display:flex; flex-wrap:wrap; gap:12px; align-items:center;">
-          <span class="field-tag">귀인결(貴人訣):</span>
-          <div class="segmented-group">
-            <button type="button" class="segmented-btn ${guirenRule === 'tongyong' ? 'is-active' : ''}" data-guiren="tongyong">
-              갑무경우양 (육임대전 통용 정통)
-            </button>
-            <button type="button" class="segmented-btn ${guirenRule === 'zhinan' ? 'is-active' : ''}" data-guiren="zhinan">
-              갑양무경우 (대육임지남 선천결)
-            </button>
+        <div class="slot-row slot-controls-row">
+          <div class="slot-control-block">
+            <span class="field-tag">귀인결(貴人訣):</span>
+            <div class="segmented-group">
+              <button type="button" class="segmented-btn ${guirenRule === 'tongyong' ? 'is-active' : ''}" data-guiren="tongyong">
+                갑무경우양 (육임대전 통용 정통)
+              </button>
+              <button type="button" class="segmented-btn ${guirenRule === 'zhinan' ? 'is-active' : ''}" data-guiren="zhinan">
+                갑양무경우 (대육임지남 선천결)
+              </button>
+            </div>
           </div>
-          <span class="field-tag">주야(晝夜) 구분:</span>
-          <div class="segmented-group">
-            <button type="button" class="segmented-btn ${dayNightRule === 'branch' ? 'is-active' : ''}" data-dn="branch">
-              시지 기준 (묘~신 주귀 / 유~인 야귀)
-            </button>
-            <button type="button" class="segmented-btn ${dayNightRule === 'clock' ? 'is-active' : ''}" data-dn="clock">
-              태양시 06~18시 기준
-            </button>
+          <div class="slot-control-block">
+            <span class="field-tag">주야(晝夜) 구분:</span>
+            <div class="segmented-group">
+              <button type="button" class="segmented-btn ${dayNightRule === 'branch' ? 'is-active' : ''}" data-dn="branch">
+                시지 기준 (묘~신 주귀 / 유~인 야귀)
+              </button>
+              <button type="button" class="segmented-btn ${dayNightRule === 'clock' ? 'is-active' : ''}" data-dn="clock">
+                태양시 06~18시 기준
+              </button>
+            </div>
           </div>
         </div>
       `;

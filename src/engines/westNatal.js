@@ -115,7 +115,7 @@ export const westNatalEngine = {
       <div class="slot-header">
         <span class="slot-title">서양 네이탈(Western Natal) 차트 설정 — 기본값: Placidus · Tropical 황도</span>
       </div>
-      <div class="slot-row" style="display:flex; flex-wrap:wrap; gap:12px; align-items:center;">
+      <div class="slot-row slot-controls-row">
         <label class="field-inline">
           <span class="field-tag">하우스 시스템:</span>
           <select class="input-mono" data-field="houseSystem">

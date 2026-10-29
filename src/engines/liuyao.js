@@ -155,19 +155,18 @@ export const liuyaoEngine = {
           .map((row, lineIdx) => {
             const sum = row[0] + row[1] + row[2];
             return `
-            <div class="slot-field" style="border:1px solid var(--border); padding:8px; background:var(--surface);">
-              <div style="display:flex; justify-content:space-between; align-items:center;">
-                <span class="slot-label" style="font-weight:700; color:var(--text);">${lineIdx + 1}효</span>
+            <div class="slot-field liuyao-card">
+              <div class="liuyao-card-head">
+                <span class="slot-label liuyao-line-title">${lineIdx + 1}효</span>
                 <span class="slot-label">${row.join('-')}=${sum}</span>
               </div>
-              <div style="display:flex; gap:4px; margin:4px 0;">
+              <div class="liuyao-coins-row">
                 ${row
                   .map(
                     (cVal, cIdx) => `
                   <button
                     type="button"
-                    class="btn-mono"
-                    style="flex:1; padding:2px 0; min-height:24px;"
+                    class="btn-mono liuyao-coin-btn"
                     data-coin-line="${lineIdx}"
                     data-coin-idx="${cIdx}"
                     title="클릭하여 동전 앞(3)/뒤(2) 전환"
@@ -176,7 +175,7 @@ export const liuyaoEngine = {
                   )
                   .join('')}
               </div>
-              <select class="input-mono" style="width:100%; height:24px; font-size:11px;" data-sum-line="${lineIdx}">
+              <select class="input-mono liuyao-sum-select" data-sum-line="${lineIdx}">
                 ${[6, 7, 8, 9]
                   .map(
                     (v) =>
