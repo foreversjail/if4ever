@@ -244,11 +244,8 @@ export const sukuyoEngine = {
     if (dayRel.code === '괴(壞)' && targetDaySukuyo.weekday === 4) rokugaiChecks.push('극해숙(克害宿: 괴일+목요일)');
     if (dayRel.code === '안(安)' && targetDaySukuyo.weekday === 6) rokugaiChecks.push('장해숙(障害宿: 안일+토요일)');
 
-    const questionStr = String(ctx.prompt?.question || '').trim() || '(미입력)';
-
     const lines = [
-      `[11] 숙요점성술 (宿曜占星術 / Esoteric Sukuyo 27 Lunar Mansions)`,
-      `- 질문/주제: ${questionStr}`,
+      `숙요점성술 (宿曜占星術 / Esoteric Sukuyo 27 Lunar Mansions)`,
       `- 성별: ${ctx.genderLabel}`,
       ``,
       `[본명숙(本命宿) 산출 내역 — 출생 기준]`,

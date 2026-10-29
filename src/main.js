@@ -818,6 +818,10 @@ function bootstrap() {
     syncGlobalHeaderDOM(state);
     syncCartDrawer(state);
 
+    if (meta.reason === 'prompt') {
+      return;
+    }
+
     if (route.type === 'directory') {
       mountedWorkspaceEngineId = null;
       syncDirectoryView(state);

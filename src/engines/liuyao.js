@@ -291,15 +291,12 @@ export const liuyaoEngine = {
       fuShenText = fuEntries.join(' / ');
     }
 
-    const questionStr = String(ctx.prompt?.question || '').trim() || '(미입력)';
     const tzLabel = resolveTimezoneDisplay(ctx.geo);
     const coinsFormatted = coins
       .map((r, idx) => `${idx + 1}효 ${r[0]}-${r[1]}-${r[2]}=${sums[idx]}`)
       .join(', ');
 
     const linesOut = [
-      // Exact mandatory 11-line top block matching 2.md verbatim
-      `- 질문: ${questionStr}`,
       `- 점사 시각: ${ctx.primarySolar.utcDate.toISOString()} (${tzLabel})`,
       `- 일진: ${pillars.day.ganZhi}`,
       `- 월건: ${pillars.month.ganZhi} (${pillars.month.branch})`,

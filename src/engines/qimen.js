@@ -433,7 +433,7 @@ function computeQimenChart(solarCalc, method = 'chaibu') {
   };
 }
 
-function buildQimenEngineVariant({ no, titleKo, isHorary }) {
+function buildQimenEngineVariant({ titleKo, isHorary }) {
   return {
     defaultOptions: {
       method: 'chaibu',
@@ -485,11 +485,9 @@ function buildQimenEngineVariant({ no, titleKo, isHorary }) {
       const method = ctx.options?.method || 'chaibu';
       const qm = computeQimenChart(solarCalc, method);
       const { pillars, juInfo, xunInfo } = qm;
-      const questionStr = String(ctx.prompt?.question || '').trim() || '(미입력)';
 
       const lines = [
-        `[${no}] ${titleKo} (奇門遁甲 — 전통 절기 시가기문 회전식 전반)`,
-        `- 질문/주제: ${questionStr}`,
+        `${titleKo} (奇門遁甲 — 전통 절기 시가기문 회전식 전반)`,
         `- 기준 구분 및 성별: ${isHorary ? '점사 시각 기준 시점국(時點局)' : '출생 시각 기준 평생국(終身命盤)'} | ${ctx.genderLabel}`,
         `- 적용 시각: ${solarCalc.formatted.effective} (표준시 ${solarCalc.formatted.civil}, 진태양시 보정: ${ctx.useTrueSolarTime ? `${solarCalc.formatted.rawTotalOffsetKo} 반영` : '미적용'}, 관측지: ${ctx.geo.label})`,
         `- 절기 및 삼원 정국: ${juInfo.jieqi.nameKo}(${juInfo.jieqi.nameHanja}) ${juInfo.yuanLabel} [태양황경 ${solarCalc.astronomy.sunApparentLongitude.toFixed(4)}° | ${juInfo.methodDetail}]`,

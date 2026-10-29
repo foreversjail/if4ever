@@ -724,7 +724,7 @@ function computeLiurenChart(solarCalc, { guirenRule = 'tongyong', dayNightRule =
   };
 }
 
-function buildLiurenEngineVariant({ no, titleKo, isHorary }) {
+function buildLiurenEngineVariant({ titleKo, isHorary }) {
   return {
     defaultOptions: {
       guirenRule: 'tongyong',
@@ -793,11 +793,9 @@ function buildLiurenEngineVariant({ no, titleKo, isHorary }) {
       const solarCalc = isHorary ? ctx.horarySolar : ctx.natalSolar;
       const lr = computeLiurenChart(solarCalc, ctx.options || {});
       const { pillars, yuejiang } = lr;
-      const questionStr = String(ctx.prompt?.question || '').trim() || '(미입력)';
 
       const lines = [
-        `[${no}] ${titleKo} (大六壬 — 정통 중기 월장가시 · 구종문법 삼전사과)`,
-        `- 질문/주제: ${questionStr}`,
+        `${titleKo} (大六壬 — 정통 중기 월장가시 · 구종문법 삼전사과)`,
         `- 기준 구분 및 성별: ${isHorary ? '점사 시각 기준 점사국(占事局)' : '출생 시각 기준 평생 신수국(身命局)'} | ${ctx.genderLabel}`,
         `- 적용 시각: ${solarCalc.formatted.effective} (표준시 ${solarCalc.formatted.civil}, 진태양시 보정: ${ctx.useTrueSolarTime ? `${solarCalc.formatted.rawTotalOffsetKo} 반영` : '미적용'}, 관측지: ${ctx.geo.label})`,
         `- 사주 4기둥 (四柱): 연주 ${pillars.year.ganZhi} / 월주 ${pillars.month.ganZhi} / 일주 ${pillars.day.ganZhi}(기궁:${STEM_GIGUNG[pillars.day.stem]}) / 시주 ${pillars.hour.ganZhi}`,

@@ -210,10 +210,7 @@ export const meihuaEngine = {
     const changedNumSum = changedHex.upper.xiantianNum + changedHex.lower.xiantianNum;
     const totalQiShu = baseNumSum + mutualNumSum + changedNumSum;
 
-    const questionStr = String(ctx.prompt?.question || '').trim() || '(미입력)';
-
     const linesOut = [
-      `- 질문: ${questionStr}`,
       `- 점사 시각: 표준시 ${s.formatted.civil} / 적용시각 ${s.formatted.effective} (${s.formatted.utcOffsetLabel}, 관측지: ${ctx.geo.label})`,
       `- 진태양시 반영 여부: ${ctx.useTrueSolarTime ? `적용됨 [총 보정 ${s.formatted.rawTotalOffsetKo} = 경도 ${s.formatted.longitudeOffsetKo} + 균시차 ${s.formatted.equationOfTimeKo}]` : `미적용 [참고 진태양시: ${s.formatted.trueSolar}]`}`,
       `- 사주 간지: 연주 ${pillars.year.ganZhi}(${pillars.year.ko}) / 월주 ${pillars.month.ganZhi}(${pillars.month.ko}) / 일주 ${pillars.day.ganZhi}(${pillars.day.ko}) / 시주 ${pillars.hour.ganZhi}(${pillars.hour.ko})`,

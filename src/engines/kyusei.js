@@ -257,11 +257,9 @@ export const kyuseiEngine = {
     const mSt = NINE_STARS[natal.monthStar];
     const dSt = NINE_STARS[natal.dayStar];
     const hSt = NINE_STARS[natal.hourStar];
-    const questionStr = String(ctx.prompt?.question || '').trim() || '(미입력)';
 
     const lines = [
-      `[12] 구성기학 (九星氣學 / Nine Star Ki — 절기 정밀 방위·명운반)`,
-      `- 질문/주제: ${questionStr}`,
+      `구성기학 (九星氣學 / Nine Star Ki — 절기 정밀 방위·명운반)`,
       `- 성별: ${ctx.genderLabel}`,
       `- 출생 절기 시각 및 사주: ${ctx.natalSolar.formatted.effective} (${natal.pillars.year.ganZhi}년 ${natal.pillars.month.ganZhi}월 ${natal.pillars.day.ganZhi}일 ${natal.pillars.hour.ganZhi}시)`,
       `- 점사/타겟 절기 시각 및 사주: ${ctx.horarySolar.formatted.effective} (${target.pillars.year.ganZhi}년 ${target.pillars.month.ganZhi}월 ${target.pillars.day.ganZhi}일 ${target.pillars.hour.ganZhi}시)`,

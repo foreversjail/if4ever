@@ -186,11 +186,8 @@ export const westNatalEngine = {
       { maxOrbDeg: 5.0, includeMinor: includeMinorAspects }
     );
 
-    const questionStr = String(ctx.prompt?.question || '').trim() || '(미입력)';
-
     const lines = [
-      `[13] 서양 네이탈 점성술 (西洋占星術 / Western Natal Astrology)`,
-      `- 질문/주제: ${questionStr}`,
+      `서양 네이탈 점성술 (西洋占星術 / Western Natal Astrology)`,
       `- 성별: ${ctx.genderLabel}`,
       `- 출생 시각 (현지 표준시): ${s.formatted.civil} (${s.formatted.utcOffsetLabel}, 출생지: ${ctx.geo.label})`,
       `- 출생 시각 (UTC): ${s.utcDate.toISOString()} (JD ${chart.jdUt.toFixed(6)} UT / 진태양시 참고: ${s.formatted.trueSolar})`,

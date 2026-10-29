@@ -496,11 +496,8 @@ export const taiyiEngine = {
       refGanZhi: `${pillars.hour.ganZhi}시`,
     });
 
-    const questionStr = String(ctx.prompt?.question || '').trim() || '(미입력)';
-
     const lines = [
-      `[07] 태을신수 (太乙神數 — 상원갑자 태을통종보감 72국 · 십육신 오원삼산)`,
-      `- 질문/주제: ${questionStr}`,
+      `태을신수 (太乙神數 — 상원갑자 태을통종보감 72국 · 십육신 오원삼산)`,
       `- 기준 구분 및 성별: ${timeSource === 'natal' ? '출생 시각 기준 태을명법' : '점사 시각 기준 태을시점국'} | ${ctx.genderLabel}`,
       `- 적용 시각: ${solarCalc.formatted.effective} (표준시 ${solarCalc.formatted.civil}, 진태양시 보정: ${ctx.useTrueSolarTime ? `${solarCalc.formatted.rawTotalOffsetKo} 반영` : '미적용'}, 관측지: ${ctx.geo.label})`,
       `- 사주 4기둥 및 황경: 연주 ${pillars.year.ganZhi} / 월주 ${pillars.month.ganZhi} / 일주 ${pillars.day.ganZhi} / 시주 ${pillars.hour.ganZhi} (태양황경 ${sunLon.toFixed(4)}° — ${isHourYangDun ? '동지 후 양둔기' : '하지 후 음둔기'})`,

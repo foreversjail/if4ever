@@ -387,10 +387,8 @@ export const heluoEngine = {
     );
 
     const activePeriod = [...xiantianDayun.periods, ...houtianDayun.periods].find((p) => p.isCurrent);
-    const questionStr = String(ctx.prompt?.question || '').trim() || '(미입력)';
 
     const linesOut = [
-      `- 질문/분석주제: ${questionStr}`,
       `- 출생 시공간: 표준시 ${natalSolar.formatted.civil} / 적용시각 ${natalSolar.formatted.effective} (${natalSolar.formatted.utcOffsetLabel}, 관측지: ${ctx.geo.label})`,
       `- 진태양시 보정: ${ctx.useTrueSolarTime ? `적용됨 [${natalSolar.formatted.rawTotalOffsetKo} = 경도 ${natalSolar.formatted.longitudeOffsetKo} + 균시차 ${natalSolar.formatted.equationOfTimeKo}]` : `미적용 [참고 진태양시: ${natalSolar.formatted.trueSolar}]`}`,
       `- 성별 및 삼원갑자: ${ctx.genderLabel} / ${pillars.solarYear}년생 ${yuanMeta.ko} (${isYangYear ? '양년생' : '음년생'})`,

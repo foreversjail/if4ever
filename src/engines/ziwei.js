@@ -140,11 +140,8 @@ export const ziweiEngine = {
         ? ((targetYearBranchIdx - (lunarMonth - 1) + timeIndex) % 12 + 12) % 12
         : -1;
 
-    const questionStr = String(ctx.prompt?.question || '').trim() || '(미입력)';
-
     const lines = [
-      `[02] 자미두수 (紫微斗數 / Zi Wei Dou Shu — 삼합·사화 통합 명반)`,
-      `- 질문/주제: ${questionStr}`,
+      `자미두수 (紫微斗數 / Zi Wei Dou Shu — 삼합·사화 통합 명반)`,
       `- 성별 및 생년월일시: ${ctx.genderLabel} | 양력 ${s.formatted.effective} (입력 표준시 ${s.formatted.civil}, 진태양시 보정 ${ctx.useTrueSolarTime ? s.formatted.rawTotalOffsetKo : '미적용'})`,
       `- 음력 및 사주 간지: ${astrolabe.lunarDate} | 사주: ${pillars.year.ganZhi}년 ${pillars.month.ganZhi}월 ${pillars.day.ganZhi}일 ${pillars.hour.ganZhi}시 (${astrolabe.time} ${astrolabe.timeRange})`,
       `- 오행국 (五行局): ${astrolabe.fiveElementsClass}`,

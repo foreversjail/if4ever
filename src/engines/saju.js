@@ -654,7 +654,6 @@ export const sajuEngine = {
 
     const shenshaHits = analyzeAllShensha(pillars);
     const interactions = analyzePillarInteractions(pillars);
-    const questionStr = String(ctx.prompt?.question || '').trim() || '(미입력)';
 
     const formatPillarLine = (title, col, isDayMaster = false) => {
       const sMeta = STEM_INFO[col.stem];
@@ -673,8 +672,7 @@ export const sajuEngine = {
     };
 
     const lines = [
-      `[01] 사주명리 (四柱命理 / Four Pillars of Destiny — BaZi)`,
-      `- 질문/주제: ${questionStr}`,
+      `사주명리 (四柱命理 / Four Pillars of Destiny — BaZi)`,
       `- 성별: ${ctx.genderLabel}`,
       `- 관측/출생 지점: ${ctx.geo.label} (위도 ${ctx.geo.latitude.toFixed(4)}°, 경도 ${ctx.geo.longitude.toFixed(4)}°, ${s.formatted.utcOffsetLabel})`,
       `- 입력 출생 표준시: ${s.formatted.civil}`,

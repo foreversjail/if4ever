@@ -176,11 +176,9 @@ export const westHoraryEngine = {
 
     // Fixed stars (include Nodes as well)
     const fixedStarHits = await analyzeFixedStarConjunctions(chart, 1.5);
-    const questionStr = String(ctx.prompt?.question || '').trim() || '(미입력)';
 
     const lines = [
-      `[15] 서양 고전 호라리 점성술 (卜占占星術 / Classical Horary Astrology)`,
-      `- 질문: ${questionStr}`,
+      `서양 고전 호라리 점성술 (卜占占星術 / Classical Horary Astrology)`,
       `- 점사 시각 (UTC): ${s.utcDate.toISOString()} (JD ${chart.jdUt.toFixed(6)} UT / ΔT ${(s.astronomy.deltaTSeconds).toFixed(2)}s)`,
       `- 점사 시각 (현지 표준시): ${s.formatted.civil} (${s.formatted.utcOffsetLabel}, 관측지: ${ctx.geo.label})`,
       `- 위도 / 경도: ${ctx.geo.latitude.toFixed(4)}° (${ctx.geo.latitude >= 0 ? 'N' : 'S'}), ${ctx.geo.longitude.toFixed(4)}° (${ctx.geo.longitude >= 0 ? 'E' : 'W'})`,

@@ -8,7 +8,7 @@ import {
   grahaLabel,
 } from './vedicAstroCore.js';
 
-function buildVedicEngineVariant({ no, titleKo, isPrashna }) {
+function buildVedicEngineVariant({ titleKo, isPrashna }) {
   return {
     defaultOptions: {
       nodeMode: 'true', // 'true' | 'mean'
@@ -70,12 +70,10 @@ function buildVedicEngineVariant({ no, titleKo, isPrashna }) {
         useTrueNode,
       });
 
-      const questionStr = String(ctx.prompt?.question || '').trim() || '(미입력)';
       const { lagna, specialLagnas, panchanga, grahas, drishti, yogaAnalysis, vimshottari } = vc;
 
       const lines = [
-        `[${no}] ${titleKo} (Jyotish — Lahiri Chitrapaksha Sidereal · Whole Sign · D1/D9/Vimshottari)`,
-        `- 질문/주제: ${questionStr}`,
+        `${titleKo} (Jyotish — Lahiri Chitrapaksha Sidereal · Whole Sign · D1/D9/Vimshottari)`,
         `- 기준 구분 및 성별: ${isPrashna ? '프라슈나(Prashna · 점사 시각 기준)' : '잔마 쿤달리(Janma Kundali · 출생 네이탈 기준)'} | ${ctx.genderLabel}`,
         `- 기준 시각 및 관측지: 표준시 ${primarySolar.formatted.civil} (UTC ${primarySolar.utcDate.toISOString().replace('T', ' ').slice(0, 19)}) | 관측지: ${ctx.geo.label}`,
         `- 적용 세차 보정 (Lahiri Ayanamsa): ${vc.ayanamsaDMS} (${vc.ayanamsa.toFixed(6)}°) | 하우스 체계: Whole Sign (Lagna Rashi = 1H) | 교점: ${vc.nodeModeLabel} | 천문 엔진: ${vc.sweActive ? 'Swiss Ephemeris WASM' : 'VSOP87/ELP2000 Analytical'}`,
