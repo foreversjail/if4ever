@@ -97,13 +97,20 @@ function mountAppShell(root) {
             <span class="brand-title">[IF4DESTINY // ARCHIVE]</span>
             <span class="brand-sub">EAST-WEST EPHEMERIS &amp; DIVINATION RAW ENGINE v1.0</span>
           </a>
-          <div class="topbar-actions">
+          <div class="topbar-actions topbar-main-actions">
             <button type="button" id="btn-share-url-top" class="btn-mono" title="현재 시공간·위치·질문 설정을 URL 파라미터로 복사">[🔗 URL 공유]</button>
             <button type="button" id="btn-collapse-controls" class="btn-mono"></button>
             <button type="button" id="btn-cart-drawer" class="btn-mono"></button>
             <button type="button" id="btn-theme-toggle" class="btn-mono"></button>
           </div>
         </div>
+
+        <button
+          type="button"
+          id="collapsed-summary-bar"
+          class="collapsed-summary-bar"
+          title="클릭하여 시공간·지리·질문 컨트롤 패널 펼치기"
+        ></button>
 
         <div class="global-controls" id="global-controls">
           <!-- 입력 행 1: 시공간 데이터 -->
@@ -113,13 +120,13 @@ function mountAppShell(root) {
               <span class="row-title">시공간 데이터</span>
             </div>
             <div class="row-body">
-              <div class="control-cluster">
-                <div class="segmented-group" role="tablist" aria-label="시각 기준 전환">
+              <div class="control-cluster control-cluster-basis">
+                <div class="segmented-group segmented-basis" role="tablist" aria-label="시각 기준 전환">
                   <button type="button" class="segmented-btn" data-basis-btn="natal">출생 기준 (Natal)</button>
                   <button type="button" class="segmented-btn" data-basis-btn="horary">점사/현재 기준 (Horary/Divination)</button>
                 </div>
 
-                <div class="field-inline">
+                <div class="field-inline field-gender">
                   <span class="field-tag">성별:</span>
                   <div class="segmented-group" role="radiogroup" aria-label="성별 선택">
                     <button type="button" class="segmented-btn" data-gender-btn="M">남 (乾)</button>
@@ -131,17 +138,21 @@ function mountAppShell(root) {
               <div class="time-forms-bar">
                 <!-- 출생 기준 입력폼 -->
                 <div id="natal-form-group" class="time-form-group">
-                  <span class="field-tag">[NATAL 생년월일시]</span>
-                  <input type="date" id="input-natal-date" class="input-mono" step="1" />
-                  <input type="time" id="input-natal-time" class="input-mono" step="1" />
+                  <span class="field-tag time-form-tag">[NATAL 생년월일시]</span>
+                  <div class="time-inputs-pair">
+                    <input type="date" id="input-natal-date" class="input-mono" step="1" />
+                    <input type="time" id="input-natal-time" class="input-mono" step="1" />
+                  </div>
                 </div>
 
                 <!-- 점사/현재 기준 입력폼 -->
                 <div id="horary-form-group" class="time-form-group">
-                  <span class="field-tag">[HORARY 점사/현재시각]</span>
-                  <input type="date" id="input-horary-date" class="input-mono" step="1" />
-                  <input type="time" id="input-horary-time" class="input-mono" step="1" />
-                  <button type="button" id="btn-horary-now" class="btn-mono">[⏱️ Now 갱신]</button>
+                  <span class="field-tag time-form-tag">[HORARY 점사/현재시각]</span>
+                  <div class="time-inputs-pair">
+                    <input type="date" id="input-horary-date" class="input-mono" step="1" />
+                    <input type="time" id="input-horary-time" class="input-mono" step="1" />
+                  </div>
+                  <button type="button" id="btn-horary-now" class="btn-mono btn-now-refresh">[⏱️ Now 갱신]</button>
                 </div>
 
                 <span id="other-basis-summary" class="other-basis-summary"></span>
@@ -155,7 +166,7 @@ function mountAppShell(root) {
 
                 <span id="solar-live-readout" class="solar-readout"></span>
 
-                <div class="field-inline">
+                <div class="field-inline field-zi-mode">
                   <span class="field-tag">자시 구분:</span>
                   <select id="select-zi-mode" class="input-mono">
                     ${ZI_HOUR_MODES.map((m) => `<option value="${m.id}">${escapeHtml(m.label)}</option>`).join('')}
@@ -174,7 +185,7 @@ function mountAppShell(root) {
             <div class="row-body">
               <div class="geo-grid">
                 <!-- 방식 A: 내장 50개 도시 + GPS -->
-                <div class="geo-method-box">
+                <div class="geo-method-box geo-method-preset">
                   <span class="field-tag">[A 내장]</span>
                   <select id="select-preset-city" class="input-mono input-grow">
                     <option value="custom">-- 수동 좌표 / 외부 검색 위치 --</option>
@@ -189,11 +200,11 @@ function mountAppShell(root) {
                       ).join('')}
                     </optgroup>
                   </select>
-                  <button type="button" id="btn-gps-detect" class="btn-mono">[📍 현재 위치 GPS]</button>
+                  <button type="button" id="btn-gps-detect" class="btn-mono btn-gps">[📍 현재 위치 GPS]</button>
                 </div>
 
                 <!-- 방식 B: Nominatim API 검색 -->
-                <form id="form-nominatim" class="geo-method-box" autocomplete="off">
+                <form id="form-nominatim" class="geo-method-box geo-method-search" autocomplete="off">
                   <span class="field-tag">[B 검색]</span>
                   <input
                     type="text"
@@ -208,15 +219,15 @@ function mountAppShell(root) {
               <div id="nominatim-results" class="nominatim-results"></div>
 
               <div class="geo-coords-bar">
-                <label class="field-inline">
+                <label class="field-inline coord-field">
                   <span class="field-tag">Latitude:</span>
                   <input type="number" id="input-geo-lat" class="input-mono coord-input" step="0.0001" min="-90" max="90" />
                 </label>
-                <label class="field-inline">
+                <label class="field-inline coord-field">
                   <span class="field-tag">Longitude:</span>
                   <input type="number" id="input-geo-lon" class="input-mono coord-input" step="0.0001" min="-180" max="180" />
                 </label>
-                <label class="field-inline">
+                <label class="field-inline coord-field">
                   <span class="field-tag">Timezone(UTC):</span>
                   <input type="number" id="input-geo-tz" class="input-mono tz-input" step="0.25" min="-12" max="14" />
                 </label>
@@ -267,10 +278,10 @@ function mountAppShell(root) {
                     class="input-mono profile-name-input"
                     placeholder="이름/호칭 (예: 본인, 가족)"
                   />
-                  <button type="submit" class="btn-mono">[💾 현재 출생·위치 저장]</button>
+                  <button type="submit" class="btn-mono btn-profile-save">[💾 현재 출생·위치 저장]</button>
                 </form>
 
-                <button type="button" id="btn-share-url-row" class="btn-mono">
+                <button type="button" id="btn-share-url-row" class="btn-mono btn-share-row">
                   [🔗 현재 입력 상태 URL 파라미터 공유 링크 복사]
                 </button>
               </div>
@@ -312,6 +323,10 @@ function bindGlobalHeaderEvents() {
   document.getElementById('btn-collapse-controls').addEventListener('click', () => {
     const s = getState();
     setControlsCollapsed(!s.controlsCollapsed);
+  });
+
+  document.getElementById('collapsed-summary-bar').addEventListener('click', () => {
+    setControlsCollapsed(false);
   });
 
   document.getElementById('btn-cart-drawer').addEventListener('click', () => {
@@ -536,14 +551,31 @@ function syncGlobalHeaderDOM(state) {
   frame.classList.toggle('is-collapsed', state.controlsCollapsed);
 
   const collapseBtn = document.getElementById('btn-collapse-controls');
-  collapseBtn.textContent = state.controlsCollapsed ? '[▼ 컨트롤 펼치기]' : '[▲ 컨트롤 접기]';
+  collapseBtn.textContent = state.controlsCollapsed ? '[▼ 입력 펼치기]' : '[▲ 입력 접기]';
 
   const cartBtn = document.getElementById('btn-cart-drawer');
-  cartBtn.textContent = `[🛒 프롬프트 번들 장바구니 (${state.cart.length})]`;
+  cartBtn.textContent = `[🛒 번들 (${state.cart.length})]`;
+  cartBtn.title = `프롬프트 번들 장바구니 (${state.cart.length}개 시스템 담김)`;
   cartBtn.classList.toggle('is-active', state.cartDrawerOpen || state.cart.length > 0);
 
   const themeBtn = document.getElementById('btn-theme-toggle');
   themeBtn.textContent = `[THEME: ${state.theme.toUpperCase()}]`;
+
+  const isHorary = state.timeBasis === 'horary';
+  const solarSnap = getActiveBasisSolarSnapshot(state);
+
+  const collapsedSummaryEl = document.getElementById('collapsed-summary-bar');
+  if (collapsedSummaryEl) {
+    const activeTag = isHorary ? 'HORARY' : 'NATAL';
+    const activeDt = isHorary
+      ? `${state.horary.date} ${state.horary.time}`
+      : `${state.natal.date} ${state.natal.time}`;
+    const genderShort = state.gender === 'F' ? '여(坤)' : '남(乾)';
+    const tsTag = state.useTrueSolarTime ? '진태양시 ON' : '진태양시 OFF';
+    collapsedSummaryEl.innerHTML =
+      `<span><strong>[${activeTag}]</strong> ${escapeHtml(activeDt)} · ${genderShort} · ${escapeHtml(state.geo.label)} · ${tsTag}</span>` +
+      `<span class="collapsed-summary-hint">[▼ 탭하여 수정]</span>`;
+  }
 
   // Row 1 toggles
   document.querySelectorAll('[data-basis-btn]').forEach((btn) => {
@@ -553,7 +585,6 @@ function syncGlobalHeaderDOM(state) {
     btn.classList.toggle('is-active', btn.getAttribute('data-gender-btn') === state.gender);
   });
 
-  const isHorary = state.timeBasis === 'horary';
   document.getElementById('natal-form-group').classList.toggle('is-inactive', isHorary);
   document.getElementById('horary-form-group').classList.toggle('is-inactive', !isHorary);
 
@@ -578,7 +609,6 @@ function syncGlobalHeaderDOM(state) {
   chkSolar.checked = state.useTrueSolarTime;
   setInputSafely('select-zi-mode', state.ziHourMode);
 
-  const solarSnap = getActiveBasisSolarSnapshot(state);
   const readoutEl = document.getElementById('solar-live-readout');
   const statusTag = state.useTrueSolarTime ? 'ON' : 'OFF';
   readoutEl.innerHTML =
@@ -607,7 +637,7 @@ function syncGlobalHeaderDOM(state) {
   const profMount = document.getElementById('profile-chips-mount');
   if (profMount) {
     if (state.profiles.length === 0) {
-      profMount.innerHTML = '<span class="field-tag">저장된 프로필 없음 — 자주 보는 출생 정보(생년월일시·위경도·성별)를 브라우저에 저장해 원클릭으로 불러올 수 있습니다.</span>';
+      profMount.innerHTML = '<span class="field-tag profile-empty-hint">저장된 프로필 없음 — 자주 보는 출생 정보(생년월일시·위경도·성별)를 브라우저에 저장해 원클릭으로 불러올 수 있습니다.</span>';
     } else {
       profMount.innerHTML = state.profiles
         .map(
@@ -694,9 +724,9 @@ async function renderCartDrawer(state) {
     <div class="cart-drawer">
       <div class="cart-drawer-header">
         <span class="cart-drawer-title">[🛒 프롬프트 번들 장바구니 — 총 ${enginesInCart.length}개 역학 시스템 교차 검증 번들]</span>
-        <div class="topbar-actions">
-          <button type="button" class="btn-mono" data-cart-action="copy-raw">[📋 번들 순수 데이터만 복사]</button>
-          <button type="button" class="btn-mono btn-solid" data-cart-action="copy-wrapped">[🚀 담긴 ${enginesInCart.length}개 시스템 무손실 데이터 통합 복사]</button>
+        <div class="topbar-actions cart-drawer-actions">
+          <button type="button" class="btn-mono btn-solid cart-btn-primary" data-cart-action="copy-wrapped">[🚀 담긴 ${enginesInCart.length}개 시스템 무손실 데이터 통합 복사]</button>
+          <button type="button" class="btn-mono" data-cart-action="copy-raw">[📋 순수 데이터만 복사]</button>
           <button type="button" class="btn-mono" data-cart-action="clear">[비우기]</button>
           <button type="button" class="btn-mono" data-cart-action="close">[✕ 닫기]</button>
         </div>
@@ -908,7 +938,7 @@ async function renderWorkspaceView(mount, engineId, state, { forceSlotRebuild = 
             <button type="button" id="btn-copy-raw" class="btn-mono">[📋 현재 데이터만 복사]</button>
             <button type="button" id="btn-copy-wrapped" class="btn-mono btn-solid">[🤖 질문 래퍼 + 현재 데이터 복사]</button>
           </div>
-          <label class="checkbox-square">
+          <label class="checkbox-square workspace-cart-toggle">
             <input type="checkbox" id="chk-workspace-cart" />
             <span>[+ 프롬프트 번들에 담기]</span>
           </label>
