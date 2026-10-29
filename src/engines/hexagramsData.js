@@ -1,4 +1,5 @@
-import { Solar } from 'lunar-javascript';
+import { MakeTime, SearchMoonPhase, SearchSunLongitude } from 'astronomy-engine';
+import { epochMsToCivilParts } from '../core/solarTime.js';
 import { ZHOUYI_TEXTS } from './ichingTexts.js';
 
 /**
@@ -561,6 +562,138 @@ export function gregorianToJdn(year, month, day) {
   );
 }
 
+const LUNAR_MONTH_CHINESE = ['正', '二', '三', '四', '五', '六', '七', '八', '九', '十', '冬', '腊'];
+const LUNAR_DAY_CHINESE = [
+  '初一', '初二', '初三', '初四', '初五', '初六', '初七', '初八', '初九', '初十',
+  '十一', '十二', '十三', '十四', '十五', '十六', '十七', '十八', '十九', '二十',
+  '廿一', '廿二', '廿三', '廿四', '廿五', '廿六', '廿七', '廿八', '廿九', '三十',
+];
+
+const lunarWindowCache = new Map();
+
+function utcMsToLocalJdn(utcMs, tzHours) {
+  const p = epochMsToCivilParts(utcMs + Math.round(tzHours * 3600 * 1000));
+  return gregorianToJdn(p.year, p.month, p.day);
+}
+
+function hasMajorSolarTermInMonth(jdnStart, jdnEndExclusive, tzHours) {
+  const approxStartUtc = (jdnStart - 2440588 - 3) * 86400000;
+  for (let k = 0; k < 12; k += 1) {
+    const ev = SearchSunLongitude(k * 30, MakeTime(new Date(approxStartUtc)), 40);
+    if (ev) {
+      const zJdn = utcMsToLocalJdn(ev.date.getTime(), tzHours);
+      if (zJdn >= jdnStart && zJdn < jdnEndExclusive) return true;
+    }
+  }
+  return false;
+}
+
+function getLunarWindowForYear(year, tzHours) {
+  const tzKey = Math.round(tzHours * 60);
+  const key = `${year}:${tzKey}`;
+  if (lunarWindowCache.has(key)) return lunarWindowCache.get(key);
+
+  const nms = [];
+  let cursor = Date.UTC(year - 1, 9, 25, 0, 0, 0);
+  for (let i = 0; i < 20; i += 1) {
+    const nm = SearchMoonPhase(0, MakeTime(new Date(cursor)), 40);
+    nms.push(utcMsToLocalJdn(nm.date.getTime(), tzHours));
+    cursor = nm.date.getTime() + 26 * 86400000;
+  }
+
+  const dzJdnOf = (yr) => {
+    const ev = SearchSunLongitude(270, MakeTime(new Date(Date.UTC(yr, 11, 1))), 40);
+    return utcMsToLocalJdn(ev.date.getTime(), tzHours);
+  };
+
+  const dzPrevJdn = dzJdnOf(year - 1);
+  const dzCurrJdn = dzJdnOf(year);
+  const dzNextJdn = dzJdnOf(year + 1);
+
+  const findMonthIdx = (jdn) => {
+    for (let i = 0; i < nms.length - 1; i += 1) {
+      if (nms[i] <= jdn && jdn < nms[i + 1]) return i;
+    }
+    return 0;
+  };
+
+  const m11Prev = findMonthIdx(dzPrevJdn);
+  const m11Curr = findMonthIdx(dzCurrJdn);
+  const m11Next = findMonthIdx(dzNextJdn);
+
+  const buildSuiMeta = (suiStart, suiEnd, suiBaseYear) => {
+    let leapIdx = -1;
+    if (suiEnd - suiStart === 13) {
+      for (let k = suiStart + 1; k < suiEnd; k += 1) {
+        if (!hasMajorSolarTermInMonth(nms[k], nms[k + 1], tzHours)) {
+          leapIdx = k;
+          break;
+        }
+      }
+    }
+    const months = new Map();
+    let mNum = 11;
+    let lYear = suiBaseYear;
+    for (let k = suiStart; k < suiEnd; k += 1) {
+      let isLeap = false;
+      if (k === suiStart) {
+        mNum = 11;
+      } else if (k === leapIdx) {
+        isLeap = true;
+      } else {
+        mNum = (mNum % 12) + 1;
+        if (mNum === 1) lYear = suiBaseYear + 1;
+      }
+      months.set(k, { year: lYear, month: mNum, isLeap, startJdn: nms[k] });
+    }
+    return months;
+  };
+
+  const suiA = buildSuiMeta(m11Prev, m11Curr, year - 1);
+  const suiB = buildSuiMeta(m11Curr, m11Next, year);
+  const entry = { nms, m11Curr, suiA, suiB };
+  lunarWindowCache.set(key, entry);
+  return entry;
+}
+
+/**
+ * Timezone-aware Astronomical Lunar Calendar (합삭·무중치윤법 — KST UTC+9 / CST UTC+8 등 현지 표준시 정밀 반영)
+ */
+export function computeTimezoneAwareLunar(year, month, day, utcOffset = 9) {
+  const tzHours = Number.isFinite(Number(utcOffset)) ? Number(utcOffset) : 9;
+  const targetJdn = gregorianToJdn(year, month, day);
+  const win = getLunarWindowForYear(year, tzHours);
+
+  let mIdx = 0;
+  for (let i = 0; i < win.nms.length - 1; i += 1) {
+    if (win.nms[i] <= targetJdn && targetJdn < win.nms[i + 1]) {
+      mIdx = i;
+      break;
+    }
+  }
+
+  const meta = (mIdx >= win.m11Curr ? win.suiB.get(mIdx) : win.suiA.get(mIdx)) || {
+    year,
+    month: 1,
+    isLeap: false,
+    startJdn: targetJdn,
+  };
+  const lunarDay = Math.max(1, Math.min(30, targetJdn - meta.startJdn + 1));
+  const baseMonthChinese = LUNAR_MONTH_CHINESE[(meta.month - 1) % 12];
+  const monthInChinese = meta.isLeap ? `闰${baseMonthChinese}` : baseMonthChinese;
+  const dayInChinese = LUNAR_DAY_CHINESE[lunarDay - 1] || String(lunarDay);
+
+  return {
+    year: meta.year,
+    month: meta.month,
+    day: lunarDay,
+    isLeap: meta.isLeap,
+    monthInChinese,
+    dayInChinese,
+    label: `${meta.year}년 ${meta.isLeap ? '윤' : ''}${meta.month}월 ${lunarDay}일`,
+  };
+}
+
 /**
  * Computes exact Astronomical Solar-Term Year/Month Pillars + Local Zi-resolved Day/Hour Pillars + Lunar Date.
  */
@@ -605,13 +738,13 @@ export function computeExactFourPillars(solarCalc) {
   const ziStemIdx = (hourDayStemIdx % 5) * 2;
   const hourStemIdx = (ziStemIdx + hourBranchIdx) % 10;
 
-  // Lunar Calendar Month & Day from lunar-javascript using effective local date
-  // (using Day Pillar date so Night-Zi / Normal-Zi rollover aligns consistently)
-  const lunarObj = Solar.fromYmd(dp.year, dp.month, dp.day).getLunar();
-  const rawLunarMonth = lunarObj.getMonth(); // negative when leap month in lunar-javascript
-  const isLeapLunarMonth = rawLunarMonth < 0;
-  const lunarMonthNum = Math.abs(rawLunarMonth);
-  const lunarDayNum = lunarObj.getDay();
+  // Timezone-aware Lunar Calendar Month & Day (eliminates lunar-javascript UTC+8 shift for KST UTC+9)
+  const lunar = computeTimezoneAwareLunar(
+    dp.year,
+    dp.month,
+    dp.day,
+    solarCalc.nominalUtcOffset ?? solarCalc.utcOffset ?? 9
+  );
 
   const makePillar = (sIdx, bIdx) => ({
     stem: STEMS[sIdx],
@@ -631,15 +764,7 @@ export function computeExactFourPillars(solarCalc) {
     month: makePillar(monthStemIdx, monthBranchIdx),
     day: makePillar(dayStemIdx, dayBranchIdx),
     hour: makePillar(hourStemIdx, hourBranchIdx),
-    lunar: {
-      year: lunarObj.getYear(),
-      month: lunarMonthNum,
-      day: lunarDayNum,
-      isLeap: isLeapLunarMonth,
-      monthInChinese: lunarObj.getMonthInChinese(),
-      dayInChinese: lunarObj.getDayInChinese(),
-      label: `${lunarObj.getYear()}년 ${isLeapLunarMonth ? '윤' : ''}${lunarMonthNum}월 ${lunarDayNum}일`,
-    },
+    lunar,
     effectiveParts,
   };
 }

@@ -397,19 +397,33 @@ export async function getSwissEphSingleton() {
 }
 
 /**
+ * Computes exact UTC Julian Day (jd_ut) via Swiss Ephemeris swe_julday (or MakeTime UT fallback).
+ * Expects a true UTC Date (already converted by subtracting KST 9h or historical/DST offset).
+ */
+export function computeUtcJulianDay(utcDate, swe = null) {
+  if (swe && typeof swe.julday === 'function') {
+    const utcHours =
+      utcDate.getUTCHours() +
+      utcDate.getUTCMinutes() / 60 +
+      (utcDate.getUTCSeconds() + utcDate.getUTCMilliseconds() / 1000) / 3600;
+    return swe.julday(
+      utcDate.getUTCFullYear(),
+      utcDate.getUTCMonth() + 1,
+      utcDate.getUTCDate(),
+      utcHours,
+      swe.SE_GREG_CAL ?? 1
+    );
+  }
+  return MakeTime(utcDate).ut + 2451545.0;
+}
+
+/**
  * Exact Spherical Trigonometry House Cusp Calculator
  * Implements Placidus ('P'), Regiomontanus ('R'), Whole Sign ('W'), Alcabitius ('B').
  */
 function eclipticLonFromRA(raDeg, epsRad) {
   const raRad = norm360(raDeg) * DEG2RAD;
   const lon = Math.atan2(Math.sin(raRad), Math.cos(raRad) * Math.cos(epsRad)) * RAD2DEG;
-  // Note: Wait — on the celestial sphere, tan(RA) = tan(lon) * cos(eps) => tan(lon) = tan(RA) / cos(eps)!
-  // Let's check! sin(RA) / (cos(RA) * cos(eps)) = tan(RA) / cos(eps)!!
-  // Wait: let's double-check! For MC: tan(RAMC) = tan(MC) * cos(eps) => tan(MC) = sin(RAMC) / (cos(RAMC) * cos(eps))?
-  // NO! Look carefully at spherical right triangle on equator & ecliptic:
-  // x = cos(lon), y = sin(lon)*cos(eps), z = sin(lon)*sin(eps).
-  // Meanwhile RA has x = cos(dec)*cos(RA), y = cos(dec)*sin(RA) => tan(RA) = y/x = tan(lon) * cos(eps)!
-  // THEREFORE tan(lon) = tan(RA) / cos(eps) = sin(RA) / (cos(RA) * cos(eps))! Wait: YES, sin(RA) / (cos(RA)*cos(eps)) IS tan(RA)/cos(eps)!
   return norm360(lon);
 }
 
@@ -430,9 +444,6 @@ export function computeHousesSpherical(ramcDeg, geoLatDeg, obliquityDeg, houseSy
   const ic = norm360(mc + 180);
 
   // 1H (ASC) & 7H (DSC)
-  // Standard horizon-ecliptic intersection:
-  // Rising point lies ~90° east of Meridian:
-  // y = cos(RAMC), x = -(sin(RAMC)*cos(eps) + tan(lat)*sin(eps))
   const asc = norm360(
     Math.atan2(
       Math.cos(ramcRad),
@@ -442,7 +453,6 @@ export function computeHousesSpherical(ramcDeg, geoLatDeg, obliquityDeg, houseSy
   const dsc = norm360(asc + 180);
 
   // Vertex (intersection of Prime Vertical West with Ecliptic, co-latitude = 90 - lat)
-  const coLatRad = (90 - latClamped) * DEG2RAD;
   const ramcIcRad = norm360(ramc + 180) * DEG2RAD;
   const vertex = norm360(
     Math.atan2(
@@ -450,7 +460,6 @@ export function computeHousesSpherical(ramcDeg, geoLatDeg, obliquityDeg, houseSy
       -(Math.sin(ramcIcRad) * Math.cos(epsRad) + (1 / Math.tan(latRad || 1e-7)) * Math.sin(epsRad))
     ) * RAD2DEG
   );
-  void coLatRad;
 
   const cusps = new Array(13).fill(0);
   cusps[1] = asc;
@@ -473,11 +482,6 @@ export function computeHousesSpherical(ramcDeg, geoLatDeg, obliquityDeg, houseSy
       const hRad = offsetDeg * DEG2RAD;
       const rRad = (ramc + offsetDeg) * DEG2RAD;
       const tanPole = Math.tan(latRad) * Math.sin(hRad);
-      // Great circle through N/S horizon points with pole elevation P:
-      // Intersection with ecliptic: tan(lambda) = (sin(R) ... ) -> exact vector cross product:
-      // Circle normal in equatorial coords: (-sin(R_horizon?), ...):
-      // Standard Munkasey / Meeus Regiomontanus equation:
-      // tan(cusp) = sin(RAMC + H) / (cos(RAMC + H)*cos(eps) - tan(lat)*sin(H)*sin(eps))
       const y = Math.sin(rRad);
       const x = Math.cos(rRad) * Math.cos(epsRad) - tanPole * Math.sin(epsRad);
       return norm360(Math.atan2(y, x) * RAD2DEG);
@@ -881,16 +885,40 @@ export async function computeWesternChart({
 }) {
   const swe = await getSwissEphSingleton();
   const astroTime = MakeTime(utcDate);
-  const jdUt = astroTime.ut + 2451545.0;
+  const jdUt = computeUtcJulianDay(utcDate, swe);
   const jdTt = astroTime.tt + 2451545.0;
   const tilt = e_tilt(astroTime);
   const trueObliquity = tilt.tobl;
   const gastHours = SiderealTime(astroTime);
   const lastHours = ((gastHours + Number(longitude) / 15) % 24 + 24) % 24;
-  const ramcDeg = lastHours * 15;
+  let ramcDeg = lastHours * 15;
 
-  // Compute houses via exact Spherical Trigonometry (verified identical to Swiss Ephemeris)
-  const houses = computeHousesSpherical(ramcDeg, latitude, trueObliquity, houseSystem);
+  const sysCode = String(houseSystem || 'P').toUpperCase();
+  let houses;
+  if (swe && typeof swe.houses === 'function') {
+    const sweH = swe.houses(jdUt, Number(latitude), Number(longitude), sysCode);
+    const cusps = new Array(13).fill(0);
+    for (let h = 1; h <= 12; h += 1) {
+      cusps[h] = norm360(sweH.cusps[h]);
+    }
+    const asc = norm360(sweH.ascmc[0]);
+    const mc = norm360(sweH.ascmc[1]);
+    ramcDeg = norm360(sweH.ascmc[2]);
+    const vertex = norm360(sweH.ascmc[3]);
+    houses = {
+      cusps,
+      asc,
+      mc,
+      dsc: norm360(asc + 180),
+      ic: norm360(mc + 180),
+      vertex,
+      ramc: ramcDeg,
+      obliquityDeg: trueObliquity,
+      system: sysCode,
+    };
+  } else {
+    houses = computeHousesSpherical(ramcDeg, latitude, trueObliquity, sysCode);
+  }
 
   // Compute Planetary & Point Positions
   const rawBodies = {};
@@ -1505,13 +1533,6 @@ export function analyzeReceptions(chart) {
   const isDiurnal = chart.isDiurnal;
   const mutuals = [];
   const unilaterals = [];
-
-  const josa = (word, pair) => {
-    const [withBatchim, withoutBatchim] = pair.split('/');
-    const ch = word.charCodeAt(word.length - 1);
-    if (ch < 0xac00 || ch > 0xd7a3) return word + withBatchim;
-    return word + ((ch - 0xac00) % 28 !== 0 ? withBatchim : withoutBatchim);
-  };
 
   const getDignitiesOfPlanetAtLon = (guestId, lon) => {
     const r = getDegreeRulers(lon, isDiurnal);

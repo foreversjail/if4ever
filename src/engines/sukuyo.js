@@ -1,4 +1,5 @@
 import { Solar } from 'lunar-javascript';
+import { computeTimezoneAwareLunar } from './hexagramsData.js';
 
 /**
  * 27 Mansions of Esoteric Sukuyo-kyo (밀교 숙요경 27숙 마스터 — 牛宿 제외 27숙 체계)
@@ -54,7 +55,7 @@ const LUNAR_MONTH_DAY1_SUKUYO_IDX = {
 };
 
 const SEVEN_LUMINARIES = [
-  { day: 0, ko: '일요일',uyo: '일요(日曜 · 密/태양 ☉)' },
+  { day: 0, ko: '일요일', uyo: '일요(日曜 · 密/태양 ☉)' },
   { day: 1, ko: '월요일', uyo: '월요(月曜 · 莫/달 ☽)' },
   { day: 2, ko: '화요일', uyo: '화요(火曜 · 雲漢/화성 ♂)' },
   { day: 3, ko: '수요일', uyo: '수요(水曜 · 咥/수성 ☿)' },
@@ -69,23 +70,21 @@ const KONGO_DAYS = { 0: '尾', 1: '女', 2: '壁', 3: '昴', 4: '井', 5: '張',
 const RASETSU_DAYS = { 0: '胃', 1: '鬼', 2: '翼', 3: '參', 4: '氐', 5: '奎', 6: '柳' };
 
 /**
- * Computes Sukuyo Mansion from a Gregorian Y/M/D date
+ * Computes Sukuyo Mansion from a Gregorian Y/M/D date using timezone-accurate Lunar Month & Day
+ * (preventing Beijing UTC+8 midnight New Moon shifts on KST UTC+9 dates).
  */
-export function getSukuyoFromSolarYmd(year, month, day) {
-  const solar = Solar.fromYmd(year, month, day);
-  const lunar = solar.getLunar();
-  const rawMonth = lunar.getMonth();
-  const isLeap = rawMonth < 0;
-  const lunarMonth = Math.abs(rawMonth);
-  const lunarDay = lunar.getDay();
+export function getSukuyoFromSolarYmd(year, month, day, utcOffset = 9) {
+  const lunarTz = computeTimezoneAwareLunar(year, month, day, utcOffset);
+  const { year: lunarYear, month: lunarMonth, day: lunarDay, isLeap } = lunarTz;
 
   const startIdx = LUNAR_MONTH_DAY1_SUKUYO_IDX[lunarMonth] ?? 11;
   const mansionIdx = (startIdx + (lunarDay - 1)) % 27;
   const mansion = SUKUYO_27[mansionIdx];
 
+  const solar = Solar.fromYmd(year, month, day);
   const weekday = solar.getWeek(); // 0=Sun .. 6=Sat
   const luminary = SEVEN_LUMINARIES[weekday];
-  const xiu28 = lunar.getXiu(); // 28수 일숙 병기
+  const xiu28 = solar.getLunar().getXiu(); // 28수 일진수 참고 병기 전용 (27숙 본명숙 산출에는 미사용)
 
   const specialTags = [];
   if (KANRO_DAYS[weekday] === mansion.hanja) specialTags.push('감로일(甘露日 — 대길·성취·화합)');
@@ -117,11 +116,11 @@ export function getSukuyoFromSolarYmd(year, month, day) {
 
   return {
     solarYmd: `${year}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`,
-    lunarYear: lunar.getYear(),
+    lunarYear,
     lunarMonth,
     lunarDay,
     isLeap,
-    lunarLabel: `음력 ${lunar.getYear()}년 ${isLeap ? '윤' : ''}${lunarMonth}월 ${lunarDay}일`,
+    lunarLabel: `음력 ${lunarYear}년 ${isLeap ? '윤' : ''}${lunarMonth}월 ${lunarDay}일`,
     weekday,
     luminary,
     mansion,
@@ -229,9 +228,11 @@ export const sukuyoEngine = {
   compute(ctx) {
     const nDp = ctx.natalSolar.ziResolution.dayPillarParts;
     const hDp = ctx.horarySolar.ziResolution.dayPillarParts;
+    const nTz = ctx.natalSolar.nominalUtcOffset ?? ctx.natalSolar.utcOffset ?? 9;
+    const hTz = ctx.horarySolar.nominalUtcOffset ?? ctx.horarySolar.utcOffset ?? 9;
 
-    const natalSukuyo = getSukuyoFromSolarYmd(nDp.year, nDp.month, nDp.day);
-    const targetDaySukuyo = getSukuyoFromSolarYmd(hDp.year, hDp.month, hDp.day);
+    const natalSukuyo = getSukuyoFromSolarYmd(nDp.year, nDp.month, nDp.day, nTz);
+    const targetDaySukuyo = getSukuyoFromSolarYmd(hDp.year, hDp.month, hDp.day, hTz);
     const dayRel = evaluateSankuRelation(natalSukuyo.mansion.idx, targetDaySukuyo.mansion.idx);
     const reverseDayRel = evaluateSankuRelation(targetDaySukuyo.mansion.idx, natalSukuyo.mansion.idx);
 
@@ -269,7 +270,7 @@ export const sukuyoEngine = {
     const partnerDateStr = String(ctx.options?.partnerDate || '').trim();
     if (/^\d{4}-\d{2}-\d{2}$/.test(partnerDateStr)) {
       const [py, pm, pd] = partnerDateStr.split('-').map(Number);
-      const partnerSukuyo = getSukuyoFromSolarYmd(py, pm, pd);
+      const partnerSukuyo = getSukuyoFromSolarYmd(py, pm, pd, nTz);
       const meToPartner = evaluateSankuRelation(natalSukuyo.mansion.idx, partnerSukuyo.mansion.idx);
       const partnerToMe = evaluateSankuRelation(partnerSukuyo.mansion.idx, natalSukuyo.mansion.idx);
 

@@ -82,6 +82,69 @@ export function epochMsToCivilParts(ms) {
   };
 }
 
+function wallEpoch(year, month, day, hour = 0, minute = 0) {
+  return civilPartsToEpochMs({ year, month, day, hour, minute, second: 0 });
+}
+
+const KOREA_DST_WINDOWS = [
+  [wallEpoch(1948, 6, 1, 0, 0), wallEpoch(1948, 9, 13, 0, 0), 10.0],
+  [wallEpoch(1949, 4, 3, 0, 0), wallEpoch(1949, 9, 11, 0, 0), 10.0],
+  [wallEpoch(1950, 4, 1, 0, 0), wallEpoch(1950, 9, 10, 0, 0), 10.0],
+  [wallEpoch(1951, 5, 6, 0, 0), wallEpoch(1951, 9, 9, 0, 0), 10.0],
+  [wallEpoch(1955, 5, 5, 0, 0), wallEpoch(1955, 9, 9, 0, 0), 9.5],
+  [wallEpoch(1956, 5, 20, 0, 0), wallEpoch(1956, 9, 30, 0, 0), 9.5],
+  [wallEpoch(1957, 5, 5, 0, 0), wallEpoch(1957, 9, 22, 0, 0), 9.5],
+  [wallEpoch(1958, 5, 4, 0, 0), wallEpoch(1958, 9, 21, 0, 0), 9.5],
+  [wallEpoch(1959, 5, 3, 0, 0), wallEpoch(1959, 9, 20, 0, 0), 9.5],
+  [wallEpoch(1960, 5, 1, 0, 0), wallEpoch(1960, 9, 18, 0, 0), 9.5],
+  [wallEpoch(1987, 5, 10, 2, 0), wallEpoch(1987, 10, 11, 3, 0), 10.0],
+  [wallEpoch(1988, 5, 8, 2, 0), wallEpoch(1988, 10, 9, 3, 0), 10.0],
+];
+
+const KOREA_UTC830_WINDOWS = [
+  [wallEpoch(1908, 4, 1, 0, 0), wallEpoch(1912, 1, 1, 0, 0)],
+  [wallEpoch(1954, 3, 21, 0, 0), wallEpoch(1961, 8, 10, 0, 0)],
+];
+
+/**
+ * Resolves KASI official Korean historical standard time (UTC+8:30) and Summer Time (DST)
+ * when coordinates are in the Korean Peninsula and nominal utcOffset is 9.
+ */
+export function resolveHistoricalUtcOffset(civilWallMs, lat, lon, rawUtcOffset) {
+  const isKoreaNominal =
+    Math.abs(rawUtcOffset - 9) < 1e-6 &&
+    lat >= 33.0 &&
+    lat <= 38.65 &&
+    lon >= 124.5 &&
+    lon <= 132.0;
+
+  if (!isKoreaNominal) {
+    return { effectiveUtcOffset: rawUtcOffset, dstHours: 0, note: '' };
+  }
+
+  for (const [startMs, endMs, dstUtcOffset] of KOREA_DST_WINDOWS) {
+    if (civilWallMs >= startMs && civilWallMs < endMs) {
+      return {
+        effectiveUtcOffset: dstUtcOffset,
+        dstHours: 1,
+        note: '한국 서머타임(일광절약시간제) 자동반영',
+      };
+    }
+  }
+
+  for (const [startMs, endMs] of KOREA_UTC830_WINDOWS) {
+    if (civilWallMs >= startMs && civilWallMs < endMs) {
+      return {
+        effectiveUtcOffset: 8.5,
+        dstHours: 0,
+        note: '한국 역사표준시(동경 127.5°) 자동반영',
+      };
+    }
+  }
+
+  return { effectiveUtcOffset: rawUtcOffset, dstHours: 0, note: '' };
+}
+
 /**
  * Parse "YYYY-MM-DD" and "HH:MM" or "HH:MM:SS" strings into structured numeric parts.
  */
@@ -224,9 +287,12 @@ export function calculateSolarTime({
 
   const lat = Number(latitude) || 0;
   const lon = Number(longitude) || 0;
-  const tzOffset = Number(utcOffset) || 0;
+  const nominalTzOffset = Number(utcOffset) || 0;
 
   const civilWallMs = civilPartsToEpochMs(civilParts);
+  const histTz = resolveHistoricalUtcOffset(civilWallMs, lat, lon, nominalTzOffset);
+  const tzOffset = histTz.effectiveUtcOffset;
+
   const utcMs = civilWallMs - Math.round(tzOffset * 3600 * 1000);
   const utcDate = new Date(utcMs);
   const utcParts = epochMsToCivilParts(utcMs);
@@ -238,11 +304,16 @@ export function calculateSolarTime({
   const astroTime = MakeTime(utcDate);
   const equationOfTimeSeconds = computeEquationOfTimeSeconds(utcDate);
   const rawTotalCorrectionSeconds = longitudeOffsetSeconds + equationOfTimeSeconds;
-  const appliedCorrectionSeconds = useTrueSolarTime ? rawTotalCorrectionSeconds : 0;
+  const nonSolarDstStripSeconds = -histTz.dstHours * 3600;
+  const appliedCorrectionSeconds = useTrueSolarTime
+    ? rawTotalCorrectionSeconds
+    : nonSolarDstStripSeconds;
 
   const meanSolarParts = epochMsToCivilParts(civilWallMs + longitudeOffsetSeconds * 1000);
   const trueSolarParts = epochMsToCivilParts(civilWallMs + rawTotalCorrectionSeconds * 1000);
-  const effectiveParts = useTrueSolarTime ? trueSolarParts : epochMsToCivilParts(civilWallMs);
+  const effectiveParts = useTrueSolarTime
+    ? trueSolarParts
+    : epochMsToCivilParts(civilWallMs + nonSolarDstStripSeconds * 1000);
 
   const ziResolution = resolveZiHourPillarDates(effectiveParts, ziHourMode);
 
@@ -253,6 +324,9 @@ export function calculateSolarTime({
   const jdUt = astroTime.ut + 2451545.0;
   const jdTt = astroTime.tt + 2451545.0;
   const deltaTSeconds = (astroTime.tt - astroTime.ut) * 86400;
+
+  const baseTzLabel = formatUtcOffset(tzOffset);
+  const utcOffsetLabel = histTz.note ? `${baseTzLabel} (${histTz.note})` : baseTzLabel;
 
   return {
     civilParts,
@@ -265,6 +339,8 @@ export function calculateSolarTime({
     latitude: lat,
     longitude: lon,
     utcOffset: tzOffset,
+    nominalUtcOffset: nominalTzOffset,
+    historicalTzNote: histTz.note,
     standardMeridian,
     longitudeDiffDeg,
     longitudeOffsetSeconds,
@@ -293,7 +369,7 @@ export function calculateSolarTime({
       rawTotalOffsetKo: formatOffsetSeconds(rawTotalCorrectionSeconds, 'ko'),
       appliedOffsetKo: formatOffsetSeconds(appliedCorrectionSeconds, 'ko'),
       rawTotalOffsetMono: formatOffsetSeconds(rawTotalCorrectionSeconds, 'mono'),
-      utcOffsetLabel: formatUtcOffset(tzOffset),
+      utcOffsetLabel,
     },
   };
 }

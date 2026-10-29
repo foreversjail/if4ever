@@ -72,17 +72,40 @@ function formatStarItem(star, selfMutagenMap) {
   return tags.length > 0 ? `${baseName}[${tags.join('·')}]` : baseName;
 }
 
+/**
+ * Maps effective solar time (with Korean True Solar Time & Zi-hour mode) to iztro's 0..12 timeIndex:
+ *   0 = 조자시(早子時 00:00~01:00), 1..11 = 축시~해시, 12 = 야자시/만자시(晚子時 23:00~00:00).
+ * Also syncs iztro dayDivide ('forward' for 일반자시 23:00 rollover, 'current' for 당일 음력일 유지).
+ */
+export function resolveIztroTimeParams(solarCalc) {
+  const ep = solarCalc.effectiveParts;
+  const ziMode = solarCalc.ziResolution?.ziHourMode || 'yajasi';
+  const solarDateStr = `${ep.year}-${ep.month}-${ep.day}`;
+  const timeIndex = ep.hour === 23 ? 12 : Math.floor((ep.hour + 1) / 2);
+  const branchIndex12 = solarCalc.ziResolution.branchIndex; // 0..11
+  const dayDivide = ziMode === 'normal' ? 'forward' : 'current';
+
+  return {
+    solarDateStr,
+    timeIndex,
+    branchIndex12,
+    dayDivide,
+  };
+}
+
 export const ziweiEngine = {
   defaultOptions: {},
 
   compute(ctx) {
     const s = ctx.natalSolar;
     const pillars = computeExactFourPillars(s);
-    const dp = s.ziResolution.dayPillarParts;
-    const timeIndex = s.ziResolution.branchIndex; // 0(子) ~ 11(亥)
+    const natalParams = resolveIztroTimeParams(s);
+    const { solarDateStr, timeIndex, branchIndex12 } = natalParams;
     const genderArg = ctx.gender === 'M' ? 'male' : 'female';
 
-    const solarDateStr = `${dp.year}-${dp.month}-${dp.day}`;
+    if (typeof astro.config === 'function') {
+      astro.config({ dayDivide: natalParams.dayDivide });
+    }
     const astrolabe = astro.bySolar(solarDateStr, timeIndex, genderArg, true, 'ko-KR');
 
     // Map every major & minor star name -> palace object for flying Si-Hua lookup
@@ -109,8 +132,8 @@ export const ziweiEngine = {
 
     // Compute 子斗 (자두: 子년 정월 기점 역수생월·순수생시) & 인궁기점 선천두군
     const lunarMonth = Math.abs(astrolabe.rawDates?.lunarDate?.lunarMonth || pillars.lunar.month);
-    const ziDouBranchIdx = ((0 - (lunarMonth - 1) + timeIndex) % 12 + 12) % 12;
-    const yinDouBranchIdx = ((2 - (lunarMonth - 1) + timeIndex) % 12 + 12) % 12;
+    const ziDouBranchIdx = ((0 - (lunarMonth - 1) + branchIndex12) % 12 + 12) % 12;
+    const yinDouBranchIdx = ((2 - (lunarMonth - 1) + branchIndex12) % 12 + 12) % 12;
     const ziDouLabel = `${BRANCHES_KO[ziDouBranchIdx]}(${BRANCHES[ziDouBranchIdx]})궁 [인궁기점 월건두군: ${BRANCHES_KO[yinDouBranchIdx]}(${BRANCHES[yinDouBranchIdx]})궁]`;
 
     // Birth Year Si-Hua (생년사화)
@@ -124,11 +147,11 @@ export const ziweiEngine = {
       })
       .join(' / ');
 
-    // Horoscope for Target / Current Horary Date
+    // Horoscope for Target / Current Horary Date (also mapped accurately to timeIndex 0..12)
     const hs = ctx.horarySolar;
-    const hdp = hs.ziResolution.dayPillarParts;
-    const hTimeIdx = hs.ziResolution.branchIndex;
-    const horoDateStr = `${hdp.year}-${hdp.month}-${hdp.day}`;
+    const horoParams = resolveIztroTimeParams(hs);
+    const horoDateStr = horoParams.solarDateStr;
+    const hTimeIdx = horoParams.timeIndex;
     const horo = astrolabe.horoscope(horoDateStr, hTimeIdx);
 
     const decPalace = astrolabe.palaces[horo.decadal.index];
@@ -137,12 +160,12 @@ export const ziweiEngine = {
     const targetYearBranchIdx = BRANCHES_KO.indexOf(horo.yearly.earthlyBranch);
     const liunianDouJunIdx =
       targetYearBranchIdx >= 0
-        ? ((targetYearBranchIdx - (lunarMonth - 1) + timeIndex) % 12 + 12) % 12
+        ? ((targetYearBranchIdx - (lunarMonth - 1) + branchIndex12) % 12 + 12) % 12
         : -1;
 
     const lines = [
       `자미두수 (紫微斗數 / Zi Wei Dou Shu — 삼합·사화 통합 명반)`,
-      `- 성별 및 생년월일시: ${ctx.genderLabel} | 양력 ${s.formatted.effective} (입력 표준시 ${s.formatted.civil}, 진태양시 보정 ${ctx.useTrueSolarTime ? s.formatted.rawTotalOffsetKo : '미적용'})`,
+      `- 성별 및 생년월일시: ${ctx.genderLabel} | 양력 ${s.formatted.effective} (입력 표준시 ${s.formatted.civil}, 진태양시 보정 ${ctx.useTrueSolarTime ? s.formatted.rawTotalOffsetKo : '미적용'}, timeIndex=${timeIndex}[${s.ziResolution.subPeriodLabel}])`,
       `- 음력 및 사주 간지: ${astrolabe.lunarDate} | 사주: ${pillars.year.ganZhi}년 ${pillars.month.ganZhi}월 ${pillars.day.ganZhi}일 ${pillars.hour.ganZhi}시 (${astrolabe.time} ${astrolabe.timeRange})`,
       `- 오행국 (五行局): ${astrolabe.fiveElementsClass}`,
       `- 명궁 (命宮) / 신궁 (身宮) 위치: 명궁 [${astrolabe.earthlyBranchOfSoulPalace}궁] / 신궁 [${astrolabe.earthlyBranchOfBodyPalace}궁 (${displayPalaceName(astrolabe.palaces.find((p) => p.isBodyPalace)?.name)})]`,

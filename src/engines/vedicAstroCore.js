@@ -7,8 +7,10 @@ import {
   e_tilt,
 } from 'astronomy-engine';
 import {
+  PLANET_META,
   computeHousesSpherical,
   computePlanetaryDayAndHour,
+  computeUtcJulianDay,
   computeWesternChart,
   formatDMS,
   formatOrbDM,
@@ -387,7 +389,7 @@ export async function getLahiriAyanamsa(jdUt) {
 /**
  * Computes Gulika & Mandi Sidereal Rising Degree via BPHS 1/8th Day/Night Khanda
  */
-function computeGulikaSidereal(utcDate, latitude, longitude, ayanamsa) {
+function computeGulikaSidereal(utcDate, latitude, longitude, ayanamsa, swe = null) {
   const obs = new Observer(Number(latitude), Number(longitude), 0);
   const nowMs = utcDate.getTime();
   const searchBeforeMs = nowMs - 36 * 3600000;
@@ -429,12 +431,20 @@ function computeGulikaSidereal(utcDate, latitude, longitude, ayanamsa) {
     }
   }
 
-  const tG = MakeTime(gulikaUtcDate);
-  const tilt = e_tilt(tG);
-  const gast = SiderealTime(tG);
-  const ramcDeg = (((gast + Number(longitude) / 15) % 24 + 24) % 24) * 15;
-  const h = computeHousesSpherical(ramcDeg, latitude, tilt.tobl, 'W');
-  const gulikaSidLon = norm360(h.asc - ayanamsa);
+  let gulikaSidLon;
+  if (swe && typeof swe.houses_ex === 'function') {
+    swe.set_sid_mode(swe.SE_SIDM_LAHIRI, 0, 0);
+    const gJdUt = computeUtcJulianDay(gulikaUtcDate, swe);
+    const gHouses = swe.houses_ex(gJdUt, swe.SEFLG_SIDEREAL, Number(latitude), Number(longitude), 'W');
+    gulikaSidLon = norm360(gHouses.ascmc[0]);
+  } else {
+    const tG = MakeTime(gulikaUtcDate);
+    const tilt = e_tilt(tG);
+    const gast = SiderealTime(tG);
+    const ramcDeg = (((gast + Number(longitude) / 15) % 24 + 24) % 24) * 15;
+    const h = computeHousesSpherical(ramcDeg, latitude, tilt.tobl, 'W');
+    gulikaSidLon = norm360(h.asc - ayanamsa);
+  }
 
   return {
     longitude: gulikaSidLon,
@@ -955,8 +965,26 @@ export function computeTaraAndChandraBala(refNakIndex, refRashiIndex, queryMoonN
   };
 }
 
+function formatMotionLabel(planetId, speedLon, futureSpeedLon) {
+  const meta = PLANET_META[planetId];
+  const absSpeed = Math.abs(speedLon);
+  const isRetrograde = speedLon < 0;
+  let motionDir = 'Direct(순행)';
+  if (meta && meta.stationThr > 0 && absSpeed <= meta.stationThr) {
+    motionDir =
+      futureSpeedLon < speedLon
+        ? 'Stationary Retrograde(역행유 SR)'
+        : 'Stationary Direct(순행유 SD)';
+  } else if (isRetrograde) {
+    motionDir = 'Retrograde(역행 Rx)';
+  }
+  return { isRetrograde, motionDir };
+}
+
 /**
  * Main Complete Vedic Chart Builder (D1 + D9 + Panchanga + Special Lagnas + Drishti + Yogas + Vimshottari Dasha)
+ * Directly applies Swiss Ephemeris swe_set_sid_mode(SE_SIDM_LAHIRI) + SEFLG_SIDEREAL on swe_julday UTC
+ * so nutation is never double-counted in Sidereal longitudes or Vimshottari Dasha.
  */
 export async function computeVedicChart({
   utcDate,
@@ -966,50 +994,108 @@ export async function computeVedicChart({
   targetDashaUtcDate = null,
   useTrueNode = true,
 }) {
-  // Reuse high-precision Tropical positions from Swiss Ephemeris / astronomy-engine
-  const west = await computeWesternChart({
-    utcDate,
-    latitude,
-    longitude,
-    utcOffset,
-    houseSystem: 'W',
-  });
+  const swe = await getSwissEphSingleton();
+  let ayanamsa;
+  let lagnaSidLon;
+  let mcSidLon;
+  const rawSidereal = {};
+  let sweActive = false;
 
-  const ayanamsa = await getLahiriAyanamsa(west.jdUt);
+  if (swe) {
+    sweActive = true;
+    swe.set_sid_mode(swe.SE_SIDM_LAHIRI, 0, 0);
+    const jdUt = computeUtcJulianDay(utcDate, swe);
+    ayanamsa = swe.get_ayanamsa_ut(jdUt);
+
+    const sidHouses = swe.houses_ex(
+      jdUt,
+      swe.SEFLG_SIDEREAL,
+      Number(latitude),
+      Number(longitude),
+      'W'
+    );
+    lagnaSidLon = norm360(sidHouses.ascmc[0]);
+    mcSidLon = norm360(sidHouses.ascmc[1]);
+
+    const sidFlags = swe.SEFLG_SWIEPH | swe.SEFLG_SPEED | swe.SEFLG_SIDEREAL;
+    const grahaCodes = [
+      ['Sun', swe.SE_SUN],
+      ['Moon', swe.SE_MOON],
+      ['Mars', swe.SE_MARS],
+      ['Mercury', swe.SE_MERCURY],
+      ['Jupiter', swe.SE_JUPITER],
+      ['Venus', swe.SE_VENUS],
+      ['Saturn', swe.SE_SATURN],
+    ];
+
+    for (const [id, code] of grahaCodes) {
+      const res = swe.calc_ut(jdUt, code, sidFlags);
+      const resFut = swe.calc_ut(jdUt + 0.25, code, sidFlags);
+      const { isRetrograde, motionDir } = formatMotionLabel(id, res[3], resFut[3]);
+      rawSidereal[id] = {
+        sidLon: norm360(res[0]),
+        speedLon: res[3],
+        isRetrograde,
+        motionDir,
+      };
+    }
+
+    const nodeCode = useTrueNode ? swe.SE_TRUE_NODE : swe.SE_MEAN_NODE;
+    const nodeRes = swe.calc_ut(jdUt, nodeCode, sidFlags);
+    rawSidereal.Rahu = {
+      sidLon: norm360(nodeRes[0]),
+      speedLon: nodeRes[3],
+      isRetrograde: true,
+      motionDir: 'Retrograde(항상 역행 기준)',
+    };
+    rawSidereal.Ketu = {
+      sidLon: norm360(rawSidereal.Rahu.sidLon + 180),
+      speedLon: nodeRes[3],
+      isRetrograde: true,
+      motionDir: 'Retrograde(항상 역행 기준)',
+    };
+  } else {
+    // Fallback when WASM is unavailable
+    const west = await computeWesternChart({
+      utcDate,
+      latitude,
+      longitude,
+      utcOffset,
+      houseSystem: 'W',
+    });
+    ayanamsa = await getLahiriAyanamsa(west.jdUt);
+    lagnaSidLon = norm360(west.houses.asc - ayanamsa);
+    mcSidLon = norm360(west.houses.mc - ayanamsa);
+
+    const nodeSourceId = useTrueNode ? 'TrueNode' : 'MeanNode';
+    const rahuTropical = west.bodies[nodeSourceId];
+    for (const id of SEVEN_CHARA_GRAHAS) {
+      const b = west.bodies[id];
+      rawSidereal[id] = {
+        sidLon: norm360(b.longitude - ayanamsa),
+        speedLon: b.speedLon,
+        isRetrograde: b.isRetrograde,
+        motionDir: b.motionDir,
+      };
+    }
+    rawSidereal.Rahu = {
+      sidLon: norm360(rahuTropical.longitude - ayanamsa),
+      speedLon: rahuTropical.speedLon,
+      isRetrograde: true,
+      motionDir: 'Retrograde(항상 역행 기준)',
+    };
+    rawSidereal.Ketu = {
+      sidLon: norm360(rawSidereal.Rahu.sidLon + 180),
+      speedLon: rahuTropical.speedLon,
+      isRetrograde: true,
+      motionDir: 'Retrograde(항상 역행 기준)',
+    };
+  }
+
   const ayanamsaDMS = formatDMS(ayanamsa, false);
-
-  // Sidereal Lagna (Udaya Lagna) & MC
-  const lagnaSidLon = norm360(west.houses.asc - ayanamsa);
-  const mcSidLon = norm360(west.houses.mc - ayanamsa);
   const lagnaD1 = formatSiderealRashi(lagnaSidLon);
   const lagnaNak = resolveNakshatra(lagnaSidLon);
   const lagnaD9 = resolveNavamsha(lagnaSidLon, lagnaD1.rashiIndex);
-
-  const nodeSourceId = useTrueNode ? 'TrueNode' : 'MeanNode';
-  const rahuTropical = west.bodies[nodeSourceId];
-
-  const rawSidereal = {};
-  for (const id of SEVEN_CHARA_GRAHAS) {
-    const b = west.bodies[id];
-    rawSidereal[id] = {
-      sidLon: norm360(b.longitude - ayanamsa),
-      speedLon: b.speedLon,
-      isRetrograde: b.isRetrograde,
-      motionDir: b.motionDir,
-    };
-  }
-  rawSidereal.Rahu = {
-    sidLon: norm360(rahuTropical.longitude - ayanamsa),
-    speedLon: rahuTropical.speedLon,
-    isRetrograde: true,
-    motionDir: 'Retrograde(항상 역행 기준)',
-  };
-  rawSidereal.Ketu = {
-    sidLon: norm360(rawSidereal.Rahu.sidLon + 180),
-    speedLon: rahuTropical.speedLon,
-    isRetrograde: true,
-    motionDir: 'Retrograde(항상 역행 기준)',
-  };
 
   // Map Graha -> D1 Rashi & D9 Rashi for Panchadha Maitri
   const d1RashiMap = {};
@@ -1109,7 +1195,7 @@ export async function computeVedicChart({
     exceptionNote: alExceptionNote,
   };
 
-  const gulika = computeGulikaSidereal(utcDate, latitude, longitude, ayanamsa);
+  const gulika = computeGulikaSidereal(utcDate, latitude, longitude, ayanamsa, swe);
   gulika.houseFromLagna = ((gulika.rashiInfo.rashiIndex - lagnaD1.rashiIndex + 12) % 12) + 1;
 
   // Panchanga
@@ -1142,7 +1228,7 @@ export async function computeVedicChart({
     ayanamsa,
     ayanamsaDMS,
     nodeModeLabel: useTrueNode ? 'True Rahu/Ketu (진교점)' : 'Mean Rahu/Ketu (평균교점)',
-    sweActive: west.sweActive,
+    sweActive,
     lagna: {
       d1: lagnaD1,
       nakshatra: lagnaNak,

@@ -1,4 +1,5 @@
-import { Solar } from 'lunar-javascript';
+import { MakeTime, SearchSunLongitude } from 'astronomy-engine';
+import { epochMsToCivilParts, formatCivilParts } from '../core/solarTime.js';
 import {
   BRANCHES,
   BRANCH_INFO,
@@ -8,6 +9,59 @@ import {
   STEM_INFO,
   computeExactFourPillars,
 } from './hexagramsData.js';
+
+/**
+ * 12 Month-Starting Solar Terms (12節: 입춘 315° ~ 소한 285°)
+ * Used for exact UTC Daeun (대운) & Jieqi transition timestamps without UTC+8 skew.
+ */
+const JIE_12_TABLE = [
+  { lon: 315, name: '입춘(立春)' },
+  { lon: 345, name: '경칩(驚蟄)' },
+  { lon: 15, name: '청명(清明)' },
+  { lon: 45, name: '입하(立夏)' },
+  { lon: 75, name: '망종(芒種)' },
+  { lon: 105, name: '소서(小暑)' },
+  { lon: 135, name: '입추(立秋)' },
+  { lon: 165, name: '백로(白露)' },
+  { lon: 195, name: '한로(寒露)' },
+  { lon: 225, name: '입동(立冬)' },
+  { lon: 255, name: '대설(大雪)' },
+  { lon: 285, name: '소한(小寒)' },
+];
+
+function findBoundingJieTerms(solarCalc) {
+  const birthUtcMs = solarCalc.utcDate.getTime();
+  const sunLon = ((solarCalc.astronomy.sunApparentLongitude % 360) + 360) % 360;
+  const idx = Math.floor(((sunLon - 315 + 360) % 360) / 30);
+
+  const prevDef = JIE_12_TABLE[idx];
+  const nextDef = JIE_12_TABLE[(idx + 1) % 12];
+
+  const prevSearchStart = new Date(birthUtcMs - 36 * 86400000);
+  const prevEvt = SearchSunLongitude(prevDef.lon, MakeTime(prevSearchStart), 42);
+  let prevUtcMs = prevEvt ? prevEvt.date.getTime() : birthUtcMs;
+  if (prevUtcMs > birthUtcMs) {
+    const earlierDef = JIE_12_TABLE[(idx + 11) % 12];
+    const fb = SearchSunLongitude(earlierDef.lon, MakeTime(new Date(birthUtcMs - 40 * 86400000)), 42);
+    if (fb) prevUtcMs = fb.date.getTime();
+  }
+
+  let nextEvt = SearchSunLongitude(nextDef.lon, MakeTime(new Date(birthUtcMs - 2 * 86400000)), 42);
+  if (!nextEvt || nextEvt.date.getTime() <= birthUtcMs) {
+    nextEvt = SearchSunLongitude(nextDef.lon, MakeTime(new Date(birthUtcMs + 60000)), 42);
+  }
+  const nextUtcMs = nextEvt ? nextEvt.date.getTime() : birthUtcMs + 30 * 86400000;
+
+  const tzOffsetMs = Math.round((solarCalc.utcOffset ?? 9) * 3600 * 1000);
+  return {
+    prevName: prevDef.name,
+    prevUtcMs,
+    prevLocalStr: formatCivilParts(epochMsToCivilParts(prevUtcMs + tzOffsetMs)),
+    nextName: nextDef.name,
+    nextUtcMs,
+    nextLocalStr: formatCivilParts(epochMsToCivilParts(nextUtcMs + tzOffsetMs)),
+  };
+}
 
 /**
  * Hidden Stems (지장간 — 초기/중기/정기 및 배당 일수)
@@ -545,42 +599,19 @@ export const sajuEngine = {
 
   compute(ctx) {
     const s = ctx.natalSolar;
-    const p = s.effectiveParts;
     const pillars = computeExactFourPillars(s);
     const dm = pillars.day.stem;
 
-    const solarEff = Solar.fromYmdHms(p.year, p.month, p.day, p.hour, p.minute, p.second);
-    const lunarEff = solarEff.getLunar();
-    const prevJie = lunarEff.getPrevJie();
-    const nextJie = lunarEff.getNextJie();
-    const prevJieSolar = prevJie.getSolar();
-    const nextJieSolar = nextJie.getSolar();
+    const jieInfo = findBoundingJieTerms(s);
 
     const isYangYear = STEM_INFO[pillars.year.stem].yinYang === '양';
     const isMale = ctx.gender === 'M';
     const isForward = (isYangYear && isMale) || (!isYangYear && !isMale);
 
-    const birthUtcLikeMs = Date.UTC(p.year, p.month - 1, p.day, p.hour, p.minute, p.second);
-    const prevJieMs = Date.UTC(
-      prevJieSolar.getYear(),
-      prevJieSolar.getMonth() - 1,
-      prevJieSolar.getDay(),
-      prevJieSolar.getHour(),
-      prevJieSolar.getMinute(),
-      prevJieSolar.getSecond()
-    );
-    const nextJieMs = Date.UTC(
-      nextJieSolar.getYear(),
-      nextJieSolar.getMonth() - 1,
-      nextJieSolar.getDay(),
-      nextJieSolar.getHour(),
-      nextJieSolar.getMinute(),
-      nextJieSolar.getSecond()
-    );
-
+    const birthUtcMs = s.utcDate.getTime();
     const diffMs = isForward
-      ? Math.max(0, nextJieMs - birthUtcLikeMs)
-      : Math.max(0, birthUtcLikeMs - prevJieMs);
+      ? Math.max(0, jieInfo.nextUtcMs - birthUtcMs)
+      : Math.max(0, birthUtcMs - jieInfo.prevUtcMs);
     const diffDays = diffMs / 86400000;
     const exactDaYunYears = diffDays / 3.0;
     const daYunStartAge = Math.max(1, Math.round(exactDaYunYears));
@@ -679,7 +710,7 @@ export const sajuEngine = {
       `- 진태양시 보정 시각: ${s.formatted.trueSolar} (총 보정 ${s.formatted.rawTotalOffsetKo} = 경도 ${s.formatted.longitudeOffsetKo} + 균시차 ${s.formatted.equationOfTimeKo} | 자동보정: ${ctx.useTrueSolarTime ? 'ON [적용됨]' : 'OFF [표준시 사용]'})`,
       `- 최종 명식 적용 시각 및 자시 기준: ${s.formatted.effective} (${s.ziResolution.subPeriodLabel}, 설정: ${ctx.ziHourMode})`,
       `- 음력 생년월일: 음력 ${pillars.lunar.label} (${pillars.lunar.monthInChinese}월 ${pillars.lunar.dayInChinese})`,
-      `- 절입(節入) 시각 정보: 이전 절기 [${prevJie.getName()} ${prevJieSolar.toYmdHms()}] ~ 다음 절기 [${nextJie.getName()} ${nextJieSolar.toYmdHms()}] (태양 시황경 λ☉ = ${s.astronomy.sunApparentLongitude.toFixed(4)}°)`,
+      `- 절입(節入) 시각 정보 (${s.formatted.utcOffsetLabel} 기준): 이전 절기 [${jieInfo.prevName} ${jieInfo.prevLocalStr}] ~ 다음 절기 [${jieInfo.nextName} ${jieInfo.nextLocalStr}] (태양 시황경 λ☉ = ${s.astronomy.sunApparentLongitude.toFixed(4)}°)`,
       ``,
       `[사주 원국 4기둥 (四柱原局)]`,
       formatPillarLine('연주(年柱 · 조상/초년)', pillars.year),
@@ -700,7 +731,7 @@ export const sajuEngine = {
       `- 일주(${pillars.day.ganZhi}): 일간(${dm})기준 12운성 [${getTwelveStage(dm, pillars.day.branch)}] (일지 자좌운성) | 납음: ${NAYIN_MAP[pillars.day.ganZhi]}`,
       `- 시주(${pillars.hour.ganZhi}): 일간(${dm})기준 12운성 [${getTwelveStage(dm, pillars.hour.branch)}] (자좌운성: ${getTwelveStage(pillars.hour.stem, pillars.hour.branch)}) | 납음: ${NAYIN_MAP[pillars.hour.ganZhi]}`,
       ``,
-      `[공망(空亡) · 12신살 · 주요 길신/흉살 전수 판정]`,
+      `[공망(旬空) · 12신살 · 주요 길신/흉살 전수 판정]`,
       `- 공망(旬空): 일공망 [${dayKong.join(', ')}] (원국 내 일공망 해당 지지: ${kongHitCols.length > 0 ? kongHitCols.join(', ') : '없음'}) / 연공망 [${yearKong.join(', ')}]`,
       `- 연지(${pillars.year.branch}) 기준 12신살: 연지=${getTwelveShensha(pillars.year.branch, pillars.year.branch)}, 월지=${getTwelveShensha(pillars.year.branch, pillars.month.branch)}, 일지=${getTwelveShensha(pillars.year.branch, pillars.day.branch)}, 시지=${getTwelveShensha(pillars.year.branch, pillars.hour.branch)}`,
       `- 일지(${pillars.day.branch}) 기준 12신살: 연지=${getTwelveShensha(pillars.day.branch, pillars.year.branch)}, 월지=${getTwelveShensha(pillars.day.branch, pillars.month.branch)}, 일지=${getTwelveShensha(pillars.day.branch, pillars.day.branch)}, 시지=${getTwelveShensha(pillars.day.branch, pillars.hour.branch)}`,

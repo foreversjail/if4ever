@@ -1,8 +1,11 @@
-import { Solar } from 'lunar-javascript';
+import { MakeTime, SearchSunLongitude } from 'astronomy-engine';
+import { epochMsToCivilParts } from '../core/solarTime.js';
 import {
+  BRANCHES,
   BRANCH_INFO,
   ELEMENT_GENERATES,
   computeExactFourPillars,
+  gregorianToJdn,
 } from './hexagramsData.js';
 
 export const NINE_STARS = {
@@ -50,6 +53,97 @@ function mod9Star(n) {
   return (((n - 1) % 9) + 9) % 9 + 1;
 }
 
+const kyuseiSolsticeCache = new Map();
+
+function getSolsticeNearestJiaziAnchor(year, isSummer, utcOffset = 9) {
+  const tz = Number.isFinite(Number(utcOffset)) ? Number(utcOffset) : 9;
+  const key = `${year}:${isSummer ? 1 : 0}:${Math.round(tz * 60)}`;
+  if (kyuseiSolsticeCache.has(key)) return kyuseiSolsticeCache.get(key);
+
+  const targetLon = isSummer ? 90 : 270;
+  const approxMonth0 = isSummer ? 5 : 11;
+  const evt = SearchSunLongitude(targetLon, MakeTime(new Date(Date.UTC(year, approxMonth0, 1))), 40);
+  const localParts = epochMsToCivilParts(evt.date.getTime() + Math.round(tz * 3600 * 1000));
+  const solJdn = gregorianToJdn(localParts.year, localParts.month, localParts.day);
+
+  // Nearest 甲子日 ((JDN + 49) % 60 === 0): |jiaziJdn - solJdn| <= 30
+  const rem = (((solJdn + 49) % 60) + 60) % 60;
+  const jiaziJdn = rem <= 29 ? solJdn - rem : solJdn + (60 - rem);
+
+  const anchor = {
+    year,
+    isYang: !isSummer,
+    solJdn,
+    jiaziJdn,
+    label: isSummer ? '하지(夏至) 최근접 갑자일 음둔' : '동지(冬至) 최근접 갑자일 양둔',
+  };
+  kyuseiSolsticeCache.set(key, anchor);
+  return anchor;
+}
+
+/**
+ * Computes Orthodox Nine Star Ki Day Star (일가구성) & Hour Star (시가구성)
+ * using timezone-accurate Solstice nearest-Jiazi transition (without lunar-javascript UTC+8 skew
+ * or the Day/Hour Yang-Yin Dun desynchronization near solstices).
+ */
+function computeOrthodoxDayAndHourStars(solarCalc) {
+  const tz = solarCalc.nominalUtcOffset ?? solarCalc.utcOffset ?? 9;
+  const dp = solarCalc.ziResolution.dayPillarParts;
+  const hp = solarCalc.ziResolution.hourStemParts;
+  const dayJdn = gregorianToJdn(dp.year, dp.month, dp.day);
+
+  const y = dp.year;
+  const anchors = [
+    getSolsticeNearestJiaziAnchor(y - 1, true, tz),
+    getSolsticeNearestJiaziAnchor(y - 1, false, tz),
+    getSolsticeNearestJiaziAnchor(y, true, tz),
+    getSolsticeNearestJiaziAnchor(y, false, tz),
+    getSolsticeNearestJiaziAnchor(y + 1, true, tz),
+  ];
+
+  let active = anchors[0];
+  for (let i = 0; i < anchors.length - 1; i += 1) {
+    if (dayJdn >= anchors[i].jiaziJdn && dayJdn < anchors[i + 1].jiaziJdn) {
+      active = anchors[i];
+      break;
+    }
+  }
+
+  const elapsedDays = dayJdn - active.jiaziJdn;
+  const isYangDun = active.isYang;
+  // 양둔: 갑자일 1백수성 기점 순행(1→9) / 음둔: 갑자일 9자화성 기점 역행(9→1)
+  const dayStar = isYangDun
+    ? mod9Star(1 + elapsedDays)
+    : mod9Star(9 - elapsedDays);
+
+  // 시가구성: 일반과 동일한 양둔/음둔 구간 기준
+  // 자오묘유일: 양둔 1백·음둔 9자 / 진술축미일: 양둔 4록·음둔 6백 / 인신사해일: 양둔 7적·음둔 3벽
+  const hourBaseJdn = gregorianToJdn(hp.year, hp.month, hp.day);
+  const hourDayBranchIdx = (((hourBaseJdn + 49) % 12) + 12) % 12;
+  const hourDayBranch = BRANCHES[hourDayBranchIdx];
+  const branchIndex = solarCalc.ziResolution.branchIndex; // 0(子) .. 11(亥)
+
+  let ziHourStartStar;
+  if (['子', '午', '卯', '酉'].includes(hourDayBranch)) {
+    ziHourStartStar = isYangDun ? 1 : 9;
+  } else if (['辰', '戌', '丑', '未'].includes(hourDayBranch)) {
+    ziHourStartStar = isYangDun ? 4 : 6;
+  } else {
+    ziHourStartStar = isYangDun ? 7 : 3;
+  }
+
+  const hourStar = isYangDun
+    ? mod9Star(ziHourStartStar + branchIndex)
+    : mod9Star(ziHourStartStar - branchIndex);
+
+  return {
+    dayStar,
+    hourStar,
+    isYangDun,
+    dunLabel: active.label,
+  };
+}
+
 /**
  * Computes Year, Month, Day, Hour Nine Stars strictly by Astronomical Solar Terms (절기 기준)
  */
@@ -70,20 +164,8 @@ export function computeSolarNineStars(solarCalc) {
   }
   const monthStar = mod9Star(yinMonthStartStar - (monthOrder - 1));
 
-  // 3. Day Star & Hour Star (동지 양둔 / 하지 음둔 갑자일 기점 — 자시 보정 반영)
-  const dp = solarCalc.ziResolution.dayPillarParts;
-  const hourForBranch = solarCalc.ziResolution.branchIndex * 2; // 0(子), 2(丑), ..., 22(亥)
-  const lunarForDayHour = Solar.fromYmdHms(
-    dp.year,
-    dp.month,
-    dp.day,
-    hourForBranch,
-    30,
-    0
-  ).getLunar();
-
-  const dayStar = lunarForDayHour.getDayNineStar().getIndex() + 1;
-  const hourStar = lunarForDayHour.getTimeNineStar().getIndex() + 1;
+  // 3. Day Star & Hour Star (KST/현지 표준시 기준 동지 양둔 1백 / 하지 음둔 9자 최근접 갑자일 기점)
+  const { dayStar, hourStar, isYangDun, dunLabel } = computeOrthodoxDayAndHourStars(solarCalc);
 
   return {
     pillars,
@@ -91,6 +173,8 @@ export function computeSolarNineStars(solarCalc) {
     monthStar,
     dayStar,
     hourStar,
+    isYangDun,
+    dunLabel,
   };
 }
 
@@ -267,8 +351,8 @@ export const kyuseiEngine = {
       `[출생 절기 기준 4대 명성 (본명성 · 월명성 · 일명성 · 시명성)]`,
       `- 본명성 (本命星, 연 — 입춘 기준): ${ySt.ko} (${ySt.hanja} · 오행 ${ySt.elementKo})`,
       `- 월명성 (月命星, 월 — 월절 기준): ${mSt.ko} (${mSt.hanja} · 오행 ${mSt.elementKo})`,
-      `- 일명성 (日命星, 일 — 동지/하지 갑자 기준): ${dSt.ko} (${dSt.hanja} · 오행 ${dSt.elementKo})`,
-      `- 시명성 (時命星, 시 — 진태양시/자시 기준): ${hSt.ko} (${hSt.hanja} · 오행 ${hSt.elementKo})`,
+      `- 일명성 (日命星, 일 — ${natal.dunLabel}): ${dSt.ko} (${dSt.hanja} · 오행 ${dSt.elementKo})`,
+      `- 시명성 (時命星, 시 — ${natal.isYangDun ? '양둔 순행' : '음둔 역행'} · 진태양시/자시 기준): ${hSt.ko} (${hSt.hanja} · 오행 ${hSt.elementKo})`,
       ``,
       `[경사궁(傾斜宮) · 동회궁(同會宮) · 최대길방(最大吉方)]`,
       `- 경사궁 (내면적 잠재성·무의식 기질): ${pot.keishaPalace.trigram}궁경사 (${pot.keishaPalace.dir} — ${pot.keishaStar.ko} 기질)${pot.specialNote}`,
