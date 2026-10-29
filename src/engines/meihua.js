@@ -1,0 +1,246 @@
+import {
+  BRANCH_INFO,
+  computeExactFourPillars,
+  evaluateTiYongRelation,
+  getHexagramByLines,
+  getHexagramByTrigrams,
+  getMutualHexagram,
+  getSeasonalStrength,
+  getTrigramByXiantianNum,
+} from './hexagramsData.js';
+
+function mod8ToXiantian(sum) {
+  const n = Math.abs(Math.trunc(Number(sum) || 1));
+  const rem = n % 8;
+  return rem === 0 ? 8 : rem;
+}
+
+function mod6ToLine(sum) {
+  const n = Math.abs(Math.trunc(Number(sum) || 1));
+  const rem = n % 6;
+  return rem === 0 ? 6 : rem;
+}
+
+export const meihuaEngine = {
+  defaultOptions: {
+    castMode: 'time', // 'time' | 'numbers'
+    upperNum: 15,
+    lowerNum: 22,
+    movingNum: 37,
+  },
+
+  renderControls(container, options, updateOptions) {
+    const isNumbers = options.castMode === 'numbers';
+    const uNum = Math.max(1, Math.trunc(Number(options.upperNum) || 15));
+    const lNum = Math.max(1, Math.trunc(Number(options.lowerNum) || 22));
+    const mNum = Math.max(1, Math.trunc(Number(options.movingNum) || uNum + lNum));
+
+    const wrapper = document.createElement('div');
+    wrapper.className = 'slot-panel';
+    wrapper.innerHTML = `
+      <div class="slot-header">
+        <span class="slot-title">[매화역수 작괘(作卦) 모드 및 수리 입력]</span>
+        <div class="slot-inline-radios">
+          <label class="radio-chip">
+            <input type="radio" name="meihua-cast-mode" value="time" ${!isNumbers ? 'checked' : ''} />
+            <span>[시간 작괘 (연지+월+일+시)]</span>
+          </label>
+          <label class="radio-chip">
+            <input type="radio" name="meihua-cast-mode" value="numbers" ${isNumbers ? 'checked' : ''} />
+            <span>[후천 숫자 작괘 (상괘·하괘·동효 숫자 직접 입력)]</span>
+          </label>
+        </div>
+      </div>
+
+      <div class="slot-grid-3" style="${!isNumbers ? 'opacity:0.55;' : ''}">
+        <label class="slot-field">
+          <span class="slot-label">상괘용 숫자 (÷8 선천팔괘)</span>
+          <input type="number" class="input-mono" data-mh-field="upperNum" min="1" step="1" value="${uNum}" ${!isNumbers ? 'disabled' : ''} />
+        </label>
+        <label class="slot-field">
+          <span class="slot-label">하괘용 숫자 (÷8 선천팔괘)</span>
+          <input type="number" class="input-mono" data-mh-field="lowerNum" min="1" step="1" value="${lNum}" ${!isNumbers ? 'disabled' : ''} />
+        </label>
+        <label class="slot-field">
+          <span class="slot-label">동효용 숫자 (÷6 동효 위치)</span>
+          <input type="number" class="input-mono" data-mh-field="movingNum" min="1" step="1" value="${mNum}" ${!isNumbers ? 'disabled' : ''} />
+        </label>
+      </div>
+
+      ${
+        isNumbers
+          ? `
+        <div class="control-cluster">
+          <button type="button" class="btn-mono" data-mh-action="sum-ul">[동효수 = 상괘수+하괘수 자동세팅]</button>
+          <button type="button" class="btn-mono" data-mh-action="crypto-nums">[🎲 진성 난수 3수 자동 생성]</button>
+        </div>
+      `
+          : ''
+      }
+    `;
+
+    wrapper.querySelectorAll('input[name="meihua-cast-mode"]').forEach((r) => {
+      r.addEventListener('change', (e) => {
+        updateOptions({ castMode: e.target.value });
+      });
+    });
+
+    wrapper.querySelectorAll('[data-mh-field]').forEach((inp) => {
+      inp.addEventListener('change', (e) => {
+        const key = e.target.getAttribute('data-mh-field');
+        const val = Math.max(1, Math.trunc(Number(e.target.value) || 1));
+        updateOptions({ [key]: val });
+      });
+    });
+
+    const sumBtn = wrapper.querySelector('[data-mh-action="sum-ul"]');
+    if (sumBtn) {
+      sumBtn.addEventListener('click', () => {
+        updateOptions({ movingNum: uNum + lNum });
+      });
+    }
+
+    const randBtn = wrapper.querySelector('[data-mh-action="crypto-nums"]');
+    if (randBtn) {
+      randBtn.addEventListener('click', () => {
+        const arr = new Uint16Array(3);
+        if (typeof crypto !== 'undefined' && crypto.getRandomValues) {
+          crypto.getRandomValues(arr);
+        } else {
+          arr[0] = Math.floor(Math.random() * 64) + 1;
+          arr[1] = Math.floor(Math.random() * 64) + 1;
+          arr[2] = Math.floor(Math.random() * 64) + 1;
+        }
+        const a = (arr[0] % 64) + 1;
+        const b = (arr[1] % 64) + 1;
+        updateOptions({
+          castMode: 'numbers',
+          upperNum: a,
+          lowerNum: b,
+          movingNum: a + b,
+        });
+      });
+    }
+
+    container.appendChild(wrapper);
+  },
+
+  compute(ctx) {
+    const s = ctx.primarySolar;
+    const pillars = computeExactFourPillars(s);
+    const isNumbers = ctx.options?.castMode === 'numbers';
+
+    const yearBranchNum = BRANCH_INFO[pillars.year.branch].order1Based;
+    const lunarMonthNum = pillars.lunar.month;
+    const lunarDayNum = pillars.lunar.day;
+    const hourBranchNum = BRANCH_INFO[pillars.hour.branch].order1Based;
+
+    let upperSum;
+    let lowerSum;
+    let movingSum;
+    let methodName;
+    let formulaDetailUpper;
+    let formulaDetailLower;
+    let formulaDetailMoving;
+
+    if (!isNumbers) {
+      methodName = '선천 시간 작괘법 (연지수+음력월+음력일+시지수)';
+      upperSum = yearBranchNum + lunarMonthNum + lunarDayNum;
+      lowerSum = upperSum + hourBranchNum;
+      movingSum = lowerSum;
+
+      const uRem = mod8ToXiantian(upperSum);
+      const lRem = mod8ToXiantian(lowerSum);
+      const mRem = mod6ToLine(movingSum);
+
+      formulaDetailUpper = `연지[${pillars.year.branch}=${yearBranchNum}] + 음력월[${lunarMonthNum}] + 음력일[${lunarDayNum}] = ${upperSum} → ${upperSum} ÷ 8 나머지 ${upperSum % 8 === 0 ? '0(8로 치환)' : upperSum % 8} → 선천 ${uRem}수`;
+      formulaDetailLower = `상괘합[${upperSum}] + 시지[${pillars.hour.branch}=${hourBranchNum}] = ${lowerSum} → ${lowerSum} ÷ 8 나머지 ${lowerSum % 8 === 0 ? '0(8로 치환)' : lowerSum % 8} → 선천 ${lRem}수`;
+      formulaDetailMoving = `총합[${movingSum}] ÷ 6 나머지 ${movingSum % 6 === 0 ? '0(6으로 치환)' : movingSum % 6} → 제${mRem}효 발동`;
+    } else {
+      methodName = '후천 숫자 직접 작괘법 (상괘수·하괘수·동효수 수리 입력)';
+      upperSum = Math.max(1, Math.trunc(Number(ctx.options?.upperNum) || 15));
+      lowerSum = Math.max(1, Math.trunc(Number(ctx.options?.lowerNum) || 22));
+      movingSum = Math.max(1, Math.trunc(Number(ctx.options?.movingNum) || upperSum + lowerSum));
+
+      const uRem = mod8ToXiantian(upperSum);
+      const lRem = mod8ToXiantian(lowerSum);
+      const mRem = mod6ToLine(movingSum);
+
+      formulaDetailUpper = `입력 상괘수[${upperSum}] ÷ 8 나머지 ${upperSum % 8 === 0 ? '0(8로 치환)' : upperSum % 8} → 선천 ${uRem}수`;
+      formulaDetailLower = `입력 하괘수[${lowerSum}] ÷ 8 나머지 ${lowerSum % 8 === 0 ? '0(8로 치환)' : lowerSum % 8} → 선천 ${lRem}수`;
+      formulaDetailMoving = `입력 동효수[${movingSum}] ÷ 6 나머지 ${movingSum % 6 === 0 ? '0(6으로 치환)' : movingSum % 6} → 제${mRem}효 발동`;
+    }
+
+    const upperTrigram = getTrigramByXiantianNum(mod8ToXiantian(upperSum));
+    const lowerTrigram = getTrigramByXiantianNum(mod8ToXiantian(lowerSum));
+    const movingLine = mod6ToLine(movingSum); // 1..6
+
+    const origHex = getHexagramByTrigrams(upperTrigram, lowerTrigram);
+    const mutualHex = getMutualHexagram(origHex.lines);
+
+    const changedLines = [...origHex.lines];
+    changedLines[movingLine - 1] ^= 1;
+    const changedHex = getHexagramByLines(changedLines);
+
+    // 체용(體用) 구분: 동효가 없는 팔괘 = 체괘(體), 동효가 있는 팔괘 = 용괘(用)
+    const isMovingInLower = movingLine <= 3;
+    const tiTrigram = isMovingInLower ? origHex.upper : origHex.lower;
+    const tiPosition = isMovingInLower ? '상괘(외괘)' : '하괘(내괘)';
+    const origYongTrigram = isMovingInLower ? origHex.lower : origHex.upper;
+    const yongPosition = isMovingInLower ? '하괘(내괘)' : '상괘(외괘)';
+    const changedYongTrigram = isMovingInLower ? changedHex.lower : changedHex.upper;
+
+    // 체용 생극 판정 (본괘 / 내호괘 / 외호괘 / 변괘)
+    const relOrig = evaluateTiYongRelation(tiTrigram.element, origYongTrigram.element);
+    const relMutualInner = evaluateTiYongRelation(tiTrigram.element, mutualHex.lower.element);
+    const relMutualOuter = evaluateTiYongRelation(tiTrigram.element, mutualHex.upper.element);
+    const relChanged = evaluateTiYongRelation(tiTrigram.element, changedYongTrigram.element);
+
+    // 월령 기준 왕상휴수사
+    const mBranch = pillars.month.branch;
+    const tiStrength = getSeasonalStrength(mBranch, tiTrigram.element);
+    const origYongStrength = getSeasonalStrength(mBranch, origYongTrigram.element);
+    const mutInnerStrength = getSeasonalStrength(mBranch, mutualHex.lower.element);
+    const mutOuterStrength = getSeasonalStrength(mBranch, mutualHex.upper.element);
+    const changedYongStrength = getSeasonalStrength(mBranch, changedYongTrigram.element);
+
+    // 소강절 매화역수 기본 응기수 (본괘 선천수 합 + 호괘 선천수 합 + 변괘 선천수 합)
+    const baseNumSum = origHex.upper.xiantianNum + origHex.lower.xiantianNum;
+    const mutualNumSum = mutualHex.upper.xiantianNum + mutualHex.lower.xiantianNum;
+    const changedNumSum = changedHex.upper.xiantianNum + changedHex.lower.xiantianNum;
+    const totalQiShu = baseNumSum + mutualNumSum + changedNumSum;
+
+    const questionStr = String(ctx.prompt?.question || '').trim() || '(미입력)';
+
+    const linesOut = [
+      `- 질문: ${questionStr}`,
+      `- 점사 시각: 표준시 ${s.formatted.civil} / 적용시각 ${s.formatted.effective} (${s.formatted.utcOffsetLabel}, 관측지: ${ctx.geo.label})`,
+      `- 진태양시 반영 여부: ${ctx.useTrueSolarTime ? `적용됨 [총 보정 ${s.formatted.rawTotalOffsetKo} = 경도 ${s.formatted.longitudeOffsetKo} + 균시차 ${s.formatted.equationOfTimeKo}]` : `미적용 [참고 진태양시: ${s.formatted.trueSolar}]`}`,
+      `- 사주 간지: 연주 ${pillars.year.ganZhi}(${pillars.year.ko}) / 월주 ${pillars.month.ganZhi}(${pillars.month.ko}) / 일주 ${pillars.day.ganZhi}(${pillars.day.ko}) / 시주 ${pillars.hour.ganZhi}(${pillars.hour.ko})`,
+      `- 음력 연월일: ${pillars.lunar.label} (연지=${pillars.year.branch}[${yearBranchNum}], 월수=${lunarMonthNum}, 일수=${lunarDayNum}, 시지=${pillars.hour.branch}[${hourBranchNum}])`,
+      `- 작괘 방식: ${methodName}`,
+      `- 상괘 산출 수식: ${formulaDetailUpper} → ${upperTrigram.ko}(${upperTrigram.hanja} ${upperTrigram.symbol}, 오행:${upperTrigram.element})`,
+      `- 하괘 산출 수식: ${formulaDetailLower} → ${lowerTrigram.ko}(${lowerTrigram.hanja} ${lowerTrigram.symbol}, 오행:${lowerTrigram.element})`,
+      `- 동효 산출 수식: ${formulaDetailMoving}`,
+      `- 본괘(本卦 — 발단·초기): ${origHex.no}. ${origHex.nameKo}(${origHex.hanjaFull}) [상괘: ${origHex.upper.ko}(${origHex.upper.hanja}/${origHex.upper.element}) / 하괘: ${origHex.lower.ko}(${origHex.lower.hanja}/${origHex.lower.element})]`,
+      `- 호괘(互卦 — 전개·중기): ${mutualHex.no}. ${mutualHex.nameKo}(${mutualHex.hanjaFull}) [외호괘(3·4·5효): ${mutualHex.upper.ko}(${mutualHex.upper.hanja}/${mutualHex.upper.element}) / 내호괘(2·3·4효): ${mutualHex.lower.ko}(${mutualHex.lower.hanja}/${mutualHex.lower.element})]`,
+      `- 변괘(變卦 — 결말·종기): ${changedHex.no}. ${changedHex.nameKo}(${changedHex.hanjaFull}) [상괘: ${changedHex.upper.ko}(${changedHex.upper.hanja}/${changedHex.upper.element}) / 하괘: ${changedHex.lower.ko}(${changedHex.lower.hanja}/${changedHex.lower.element})]`,
+      `- 동효 위치: 제${movingLine}효 발동 (${origHex.lines[movingLine - 1] === 1 ? '양효(⚊) → 음효(⚋)' : '음효(⚋) → 양효(⚊)'})`,
+      `- 체괘(體卦 — 주체·아방): ${tiPosition} ${tiTrigram.ko}(${tiTrigram.hanja} ${tiTrigram.symbol}) / 오행 ${tiTrigram.element}(${tiTrigram.elementKo}) / 선천수 ${tiTrigram.xiantianNum} / 후천방위 ${tiTrigram.houtianDir}`,
+      `- 용괘(用卦 — 대상·사건): ${yongPosition} ${origYongTrigram.ko}(${origYongTrigram.hanja} ${origYongTrigram.symbol}) / 오행 ${origYongTrigram.element}(${origYongTrigram.elementKo}) → 동효 변역 후 변용괘(變用卦): ${changedYongTrigram.ko}(${changedYongTrigram.hanja} ${changedYongTrigram.symbol}) / 오행 ${changedYongTrigram.element}(${changedYongTrigram.elementKo})`,
+      `- [체용 생극 1 — 본괘(초기 상황)]: ${relOrig.summary}`,
+      `- [체용 생극 2 — 내호괘(중기 전반)]: ${relMutualInner.summary}`,
+      `- [체용 생극 3 — 외호괘(중기 후반)]: ${relMutualOuter.summary}`,
+      `- [체용 생극 4 — 변괘(최종 결말)]: ${relChanged.summary}`,
+      `- 계절(월령: ${mBranch}월) 왕상휴수사: 체괘[${tiTrigram.hanja}${tiTrigram.element}: ${tiStrength}] / 본용괘[${origYongTrigram.hanja}${origYongTrigram.element}: ${origYongStrength}] / 내호괘[${mutualHex.lower.hanja}${mutualHex.lower.element}: ${mutInnerStrength}] / 외호괘[${mutualHex.upper.hanja}${mutualHex.upper.element}: ${mutOuterStrength}] / 변용괘[${changedYongTrigram.hanja}${changedYongTrigram.element}: ${changedYongStrength}]`,
+      `- 체당(體黨) vs 용당(用黨) 세력 비교: 본·호·변 6개 경괘 중 체괘 동류·생체(조력) vs 용괘 동류·극체(소모/압박) 비율 점검용 원소 배열 = [상:${origHex.upper.element}, 하:${origHex.lower.element}, 외호:${mutualHex.upper.element}, 내호:${mutualHex.lower.element}, 변상:${changedHex.upper.element}, 변하:${changedHex.lower.element}]`,
+      `- 선천 괘기 응기수(應期數): 본괘수(${baseNumSum}) / 호괘수(${mutualNumSum}) / 변괘수(${changedNumSum}) / 합산수(${totalQiShu}) [행동시 가배(${totalQiShu * 2}), 좌정시 그대로(${totalQiShu}), 지체시 감반(${(totalQiShu / 2).toFixed(1)})]`,
+      `- 주역 원전 — 본괘 괘사: ${origHex.guaCi}`,
+      `- 주역 원전 — 본괘 ${movingLine}효사: ${origHex.yaoCi[movingLine - 1]}`,
+      `- 주역 원전 — 호괘 괘사: ${mutualHex.guaCi}`,
+      `- 주역 원전 — 변괘 괘사: ${changedHex.guaCi}`,
+    ];
+
+    return linesOut.join('\n');
+  },
+};
