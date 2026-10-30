@@ -1,5 +1,4 @@
-:root,
-[data-theme="light"] {
+:root {
   --bg: #F7F7F5;
   --surface: #FFFFFF;
   --surface-subtle: #F0F0EC;
@@ -8,17 +7,6 @@
   --border: #D8D8D5;
   --accent: #141414;
   --accent-contrast: #FFFFFF;
-}
-
-[data-theme="dark"] {
-  --bg: #0F0F0E;
-  --surface: #171716;
-  --surface-subtle: #1F1F1D;
-  --text: #ECECE8;
-  --muted: #8E8E88;
-  --border: #2E2E2B;
-  --accent: #ECECE8;
-  --accent-contrast: #0F0F0E;
 }
 
 *,

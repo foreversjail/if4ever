@@ -1,7 +1,6 @@
 const STORAGE_KEYS = {
   STATE: 'if4ever.state.v1',
   CART: 'if4ever.cart.v1',
-  THEME: 'if4ever.theme.v1',
   PROFILES: 'if4ever.profiles.v1',
 };
 
@@ -40,13 +39,8 @@ const initialNow = getNowDateTimeStrings();
 const savedState = safeReadJson(STORAGE_KEYS.STATE, {});
 const savedCart = safeReadJson(STORAGE_KEYS.CART, []);
 const savedProfiles = safeReadJson(STORAGE_KEYS.PROFILES, []);
-const savedTheme =
-  typeof window !== 'undefined' && window.localStorage
-    ? window.localStorage.getItem(STORAGE_KEYS.THEME) || 'light'
-    : 'light';
 
 const state = {
-  theme: savedTheme === 'dark' ? 'dark' : 'light',
   controlsCollapsed: Boolean(savedState.controlsCollapsed ?? false),
   cartDrawerOpen: false,
   directoryFilter: 'ALL',
@@ -184,13 +178,6 @@ function persistState() {
   });
   safeWriteJson(STORAGE_KEYS.CART, state.cart);
   safeWriteJson(STORAGE_KEYS.PROFILES, state.profiles);
-  if (typeof window !== 'undefined' && window.localStorage) {
-    try {
-      window.localStorage.setItem(STORAGE_KEYS.THEME, state.theme);
-    } catch {
-      // Ignore
-    }
-  }
 }
 
 function notify(meta = { reason: 'update' }) {
@@ -204,19 +191,6 @@ export function getState() {
 export function subscribe(listener) {
   listeners.add(listener);
   return () => listeners.delete(listener);
-}
-
-export function setTheme(nextTheme) {
-  state.theme = nextTheme === 'dark' ? 'dark' : 'light';
-  if (typeof document !== 'undefined') {
-    document.documentElement.setAttribute('data-theme', state.theme);
-  }
-  persistState();
-  notify({ reason: 'theme' });
-}
-
-export function toggleTheme() {
-  setTheme(state.theme === 'light' ? 'dark' : 'light');
 }
 
 export function setControlsCollapsed(collapsed) {

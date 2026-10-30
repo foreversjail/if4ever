@@ -30,7 +30,6 @@ import {
   setDirectoryFilter,
   subscribe,
   toggleCartItem,
-  toggleTheme,
   updateEngineOptions,
   updateGeoConfig,
   updatePromptConfig,
@@ -102,7 +101,7 @@ function bindGlobalHeaderEvents() {
   });
 
   document.getElementById('btn-link-if4tune')?.addEventListener('click', () => {
-    toggleTheme();
+    window.open('//if4tune.ywsz.work', '_blank', 'noopener,noreferrer');
   });
 
   // Row 1: Basis & Gender
@@ -326,8 +325,6 @@ let renderedProfilesRef = null;
  * Updates global header DOM controls in place without disturbing active keyboard focus.
  */
 function syncGlobalHeaderDOM(state) {
-  document.documentElement.setAttribute('data-theme', state.theme);
-
   const frame = document.getElementById('global-frame');
   frame?.classList.toggle('is-collapsed', state.controlsCollapsed);
 
@@ -341,11 +338,6 @@ function syncGlobalHeaderDOM(state) {
     cartBtn.textContent = `번들 (${state.cart.length})`;
     cartBtn.title = `프롬프트 번들 장바구니 (${state.cart.length}개 시스템 담김)`;
     cartBtn.classList.toggle('is-active', state.cartDrawerOpen || state.cart.length > 0);
-  }
-
-  const themeBtn = document.getElementById('btn-link-if4tune');
-  if (themeBtn) {
-    window.open('//if4tune.ywsz.work', '_blank', 'noopener,noreferrer');
   }
 
   const isHorary = state.timeBasis === 'horary';
