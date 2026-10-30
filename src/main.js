@@ -101,7 +101,7 @@ function bindGlobalHeaderEvents() {
     setCartDrawerOpen(!s.cartDrawerOpen);
   });
 
-  document.getElementById('btn-theme-toggle')?.addEventListener('click', () => {
+  document.getElementById('btn-link-if4tune')?.addEventListener('click', () => {
     toggleTheme();
   });
 
@@ -343,9 +343,9 @@ function syncGlobalHeaderDOM(state) {
     cartBtn.classList.toggle('is-active', state.cartDrawerOpen || state.cart.length > 0);
   }
 
-  const themeBtn = document.getElementById('btn-theme-toggle');
+  const themeBtn = document.getElementById('btn-link-if4tune');
   if (themeBtn) {
-    themeBtn.textContent = `THEME: ${state.theme.toUpperCase()}`;
+    window.open('//if4tune.netlify.app', '_blank', 'noopener,noreferrer');
   }
 
   const isHorary = state.timeBasis === 'horary';
