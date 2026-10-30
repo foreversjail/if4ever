@@ -345,7 +345,7 @@ function syncGlobalHeaderDOM(state) {
 
   const themeBtn = document.getElementById('btn-link-if4tune');
   if (themeBtn) {
-    window.open('//if4tune.netlify.app', '_blank', 'noopener,noreferrer');
+    window.open('//if4tune.ywsz.work', '_blank', 'noopener,noreferrer');
   }
 
   const isHorary = state.timeBasis === 'horary';
