@@ -9,6 +9,7 @@ import {
   copyToClipboard,
 } from './core/promptBuilder.js';
 import { getCurrentRoute, initRouter, navigate } from './core/router.js';
+import { installProductionInspectionGuard } from './core/securityGuard.js';
 import {
   calculateSolarTime,
   parseDateAndTimeStrings,
@@ -844,6 +845,10 @@ async function syncWorkspaceView(engineId, state, { forceSlotRebuild = false } =
  * Main Route + State Orchestrator (Static HTML-First DOM Binding)
  */
 function bootstrap() {
+  if (import.meta.env.PROD) {
+    installProductionInspectionGuard();
+  }
+
   bindGlobalHeaderEvents();
   bindCartDrawerEvents();
   bindDirectoryEvents();
