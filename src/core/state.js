@@ -1,6 +1,8 @@
+import { generateCryptoSeed } from './entropy.js';
+
 const STORAGE_KEYS = {
-  STATE: 'if4ever.state.v1',
-  CART: 'if4ever.cart.v1',
+  STATE: 'if4ever.state.v2',
+  CART: 'if4ever.cart.v2',
   PROFILES: 'if4ever.profiles.v1',
 };
 
@@ -36,18 +38,27 @@ function safeWriteJson(key, value) {
 }
 
 const initialNow = getNowDateTimeStrings();
-const savedState = safeReadJson(STORAGE_KEYS.STATE, {});
-const savedCart = safeReadJson(STORAGE_KEYS.CART, []);
+const savedState = safeReadJson(STORAGE_KEYS.STATE, safeReadJson('if4ever.state.v1', {}));
+const savedCart = safeReadJson(STORAGE_KEYS.CART, safeReadJson('if4ever.cart.v1', []));
 const savedProfiles = safeReadJson(STORAGE_KEYS.PROFILES, []);
 
+const VALID_TIME_BASES = ['natal', 'horary', 'seed'];
+const VALID_LANGS = ['ko', 'en'];
+
 const state = {
+  lang: VALID_LANGS.includes(savedState.lang) ? savedState.lang : 'ko',
   controlsCollapsed: Boolean(savedState.controlsCollapsed ?? false),
+  visualStageCollapsed: Boolean(savedState.visualStageCollapsed ?? false),
   cartDrawerOpen: false,
   directoryFilter: 'ALL',
 
-  // Row 1: Spatio-Temporal Data
-  timeBasis: savedState.timeBasis === 'horary' ? 'horary' : 'natal',
+  // Row 1: Spatio-Temporal + CSPRNG Seed Data (3 bases: natal | horary | seed)
+  timeBasis: VALID_TIME_BASES.includes(savedState.timeBasis) ? savedState.timeBasis : 'natal',
   gender: savedState.gender === 'F' ? 'F' : 'M',
+  seed:
+    typeof savedState.seed === 'string' && savedState.seed.trim().length > 0
+      ? savedState.seed.trim()
+      : generateCryptoSeed('IF4E'),
   natal: {
     date: savedState.natal?.date || '1995-05-15',
     time: savedState.natal?.time || '14:30:00',
@@ -100,7 +111,54 @@ const state = {
 };
 
 /**
- * Hydrates state from URL Query Parameters (?nd=1995-05-15&nt=14:30:00&...) if present on page load.
+ * Automatically aligns Lenormand (#28 Gentleman / #29 Lady) and Kipper (#01 Main Male / #02 Main Female)
+ * significators whenever ROW 01 gender is selected or loaded.
+ */
+function syncGenderSignificators(gender, { force = true } = {}) {
+  const isFemale = gender === 'F';
+  const curLen = state.engineOptions.lenormand || {};
+  const curKip = state.engineOptions.kipper || {};
+
+  state.engineOptions = {
+    ...state.engineOptions,
+    lenormand: {
+      ...curLen,
+      significatorNumber: force
+        ? isFemale
+          ? 29
+          : 28
+        : Number(curLen.significatorNumber) === 28 || Number(curLen.significatorNumber) === 29
+        ? Number(curLen.significatorNumber)
+        : isFemale
+        ? 29
+        : 28,
+    },
+    kipper: {
+      ...curKip,
+      mainPersonNum: force
+        ? isFemale
+          ? 2
+          : 1
+        : Number(curKip.mainPersonNum) === 1 || Number(curKip.mainPersonNum) === 2
+        ? Number(curKip.mainPersonNum)
+        : isFemale
+        ? 2
+        : 1,
+    },
+  };
+}
+
+// Initialize significator defaults from saved gender if not already set
+syncGenderSignificators(state.gender, { force: false });
+
+export function formatRitualTimestamp(ts = {}) {
+  const d = String(ts?.date || state.horary.date || '').trim();
+  const t = String(ts?.time || state.horary.time || '').trim();
+  return `${d} ${t}`.trim();
+}
+
+/**
+ * Hydrates state from URL Query Parameters (?nd=1995-05-15&nt=14:30:00&seed=...) if present on page load.
  */
 function hydrateFromUrlQuery() {
   if (typeof window === 'undefined' || !window.location?.search) return;
@@ -113,6 +171,7 @@ function hydrateFromUrlQuery() {
   const ht = params.get('ht');
   const g = params.get('g');
   const tb = params.get('tb');
+  const seedParam = params.get('seed');
   const ts = params.get('ts');
   const zi = params.get('zi');
   const lat = params.get('lat');
@@ -123,7 +182,11 @@ function hydrateFromUrlQuery() {
   const q = params.get('q');
   const pr = params.get('pr');
   const cartParam = params.get('cart');
+  const langParam = params.get('lang');
 
+  if (VALID_LANGS.includes(String(langParam || '').toLowerCase())) {
+    state.lang = String(langParam).toLowerCase();
+  }
   if (/^\d{4}-\d{2}-\d{2}$/.test(nd || '')) state.natal.date = nd;
   if (/^\d{2}:\d{2}(:\d{2})?$/.test(nt || '')) {
     state.natal.time = nt.length === 5 ? `${nt}:00` : nt;
@@ -132,8 +195,12 @@ function hydrateFromUrlQuery() {
   if (/^\d{2}:\d{2}(:\d{2})?$/.test(ht || '')) {
     state.horary.time = ht.length === 5 ? `${ht}:00` : ht;
   }
-  if (g === 'M' || g === 'F') state.gender = g;
-  if (tb === 'natal' || tb === 'horary') state.timeBasis = tb;
+  if (g === 'M' || g === 'F') {
+    state.gender = g;
+    syncGenderSignificators(g, { force: true });
+  }
+  if (VALID_TIME_BASES.includes(tb || '')) state.timeBasis = tb;
+  if (seedParam && seedParam.trim().length > 0) state.seed = seedParam.trim();
   if (ts === '0' || ts === '1') state.useTrueSolarTime = ts === '1';
   if (['yajasi', 'jojasi', 'normal'].includes(zi || '')) state.ziHourMode = zi;
 
@@ -166,9 +233,12 @@ const listeners = new Set();
 
 function persistState() {
   safeWriteJson(STORAGE_KEYS.STATE, {
+    lang: state.lang,
     controlsCollapsed: state.controlsCollapsed,
+    visualStageCollapsed: state.visualStageCollapsed,
     timeBasis: state.timeBasis,
     gender: state.gender,
+    seed: state.seed,
     natal: state.natal,
     useTrueSolarTime: state.useTrueSolarTime,
     ziHourMode: state.ziHourMode,
@@ -199,6 +269,12 @@ export function setControlsCollapsed(collapsed) {
   notify({ reason: 'controlsCollapsed' });
 }
 
+export function setVisualStageCollapsed(collapsed) {
+  state.visualStageCollapsed = Boolean(collapsed);
+  persistState();
+  notify({ reason: 'visualStageCollapsed' });
+}
+
 export function setCartDrawerOpen(open) {
   state.cartDrawerOpen = Boolean(open);
   notify({ reason: 'cartDrawer' });
@@ -209,15 +285,53 @@ export function setDirectoryFilter(category) {
   notify({ reason: 'directoryFilter' });
 }
 
+export function setLanguage(nextLang) {
+  const normalized = String(nextLang || '').toLowerCase() === 'en' ? 'en' : 'ko';
+  if (state.lang === normalized) return state.lang;
+  state.lang = normalized;
+  persistState();
+  notify({ reason: 'lang' });
+  return state.lang;
+}
+
+export function toggleLanguage() {
+  return setLanguage(state.lang === 'ko' ? 'en' : 'ko');
+}
+
 export function updateTimeConfig(patch) {
-  if (patch.timeBasis) state.timeBasis = patch.timeBasis;
-  if (patch.gender) state.gender = patch.gender;
+  let genderChanged = false;
+  if (patch.timeBasis && VALID_TIME_BASES.includes(patch.timeBasis)) {
+    state.timeBasis = patch.timeBasis;
+  }
+  if (patch.gender === 'M' || patch.gender === 'F') {
+    state.gender = patch.gender;
+    syncGenderSignificators(state.gender, { force: true });
+    genderChanged = true;
+  }
   if (patch.natal) state.natal = { ...state.natal, ...patch.natal };
   if (patch.horary) state.horary = { ...state.horary, ...patch.horary };
   if (patch.useTrueSolarTime !== undefined) state.useTrueSolarTime = Boolean(patch.useTrueSolarTime);
   if (patch.ziHourMode) state.ziHourMode = patch.ziHourMode;
   persistState();
-  notify({ reason: 'time' });
+  notify({ reason: genderChanged ? 'gender' : 'time' });
+}
+
+export function rollNewSeed() {
+  const freshSeed = generateCryptoSeed('IF4E');
+  const now = getNowDateTimeStrings();
+  state.seed = freshSeed;
+  state.horary = { date: now.date, time: now.time };
+  persistState();
+  notify({ reason: 'seedRoll', animate: true });
+  return freshSeed;
+}
+
+export function setSeedValue(rawSeed) {
+  const cleaned = String(rawSeed || '').trim();
+  state.seed = cleaned || generateCryptoSeed('IF4E');
+  persistState();
+  notify({ reason: 'seedEdit', animate: true });
+  return state.seed;
 }
 
 export function refreshHoraryNow() {
@@ -252,7 +366,7 @@ export function getEngineOptions(engineId, defaults = {}) {
   };
 }
 
-export function updateEngineOptions(engineId, patch) {
+export function updateEngineOptions(engineId, patch, metaReason = 'engineOptions') {
   state.engineOptions = {
     ...state.engineOptions,
     [engineId]: {
@@ -261,7 +375,7 @@ export function updateEngineOptions(engineId, patch) {
     },
   };
   persistState();
-  notify({ reason: 'engineOptions', engineId });
+  notify({ reason: metaReason, engineId });
 }
 
 export function isInCart(engineId) {
@@ -347,6 +461,7 @@ export function loadProfileById(profileId) {
   if (!found) return null;
 
   state.gender = found.gender === 'F' ? 'F' : 'M';
+  syncGenderSignificators(state.gender, { force: true });
   state.natal = { ...found.natal };
   if (found.useTrueSolarTime !== undefined) {
     state.useTrueSolarTime = Boolean(found.useTrueSolarTime);
@@ -373,17 +488,21 @@ export function deleteProfileById(profileId) {
 }
 
 /**
- * Builds a clean, serverless Shareable URL encoding current Spatio-Temporal, Geo, Question & Cart state.
+ * Builds a clean, serverless Shareable URL (without /#/) encoding Spatio-Temporal, Seed, Geo, Question & Cart state.
  */
 export function buildShareableUrl() {
   if (typeof window === 'undefined') return '';
   const params = new URLSearchParams();
+  if (state.lang === 'en') {
+    params.set('lang', 'en');
+  }
   params.set('nd', state.natal.date);
   params.set('nt', state.natal.time);
   params.set('hd', state.horary.date);
   params.set('ht', state.horary.time);
   params.set('g', state.gender);
   params.set('tb', state.timeBasis);
+  params.set('seed', state.seed);
   params.set('ts', state.useTrueSolarTime ? '1' : '0');
   params.set('zi', state.ziHourMode);
   params.set('lat', String(state.geo.latitude));
@@ -399,6 +518,7 @@ export function buildShareableUrl() {
     params.set('cart', state.cart.join(','));
   }
 
-  const hash = window.location.hash || '#/';
-  return `${window.location.origin}${window.location.pathname}?${params.toString()}${hash}`;
+  const cleanPathname =
+    window.location.pathname === '/index.html' ? '/' : window.location.pathname || '/';
+  return `${window.location.origin}${cleanPathname}?${params.toString()}`;
 }

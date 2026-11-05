@@ -1,3 +1,4 @@
+import { createSeededRng } from '../core/entropy.js';
 import {
   BRANCH_INFO,
   computeExactFourPillars,
@@ -23,14 +24,15 @@ function mod6ToLine(sum) {
 
 export const meihuaEngine = {
   defaultOptions: {
-    castMode: 'time', // 'time' | 'numbers'
+    castMode: 'auto', // 'auto' (follows ROW 01 time/seed) | 'time' | 'seed' | 'numbers'
     upperNum: 15,
     lowerNum: 22,
     movingNum: 37,
   },
 
   renderControls(container, options, updateOptions) {
-    const isNumbers = options.castMode === 'numbers';
+    const mode = options.castMode || 'auto';
+    const isNumbers = mode === 'numbers';
     const uNum = Math.max(1, Math.trunc(Number(options.upperNum) || 15));
     const lNum = Math.max(1, Math.trunc(Number(options.lowerNum) || 22));
     const mNum = Math.max(1, Math.trunc(Number(options.movingNum) || uNum + lNum));
@@ -39,40 +41,43 @@ export const meihuaEngine = {
     wrapper.className = 'slot-panel';
     wrapper.innerHTML = `
       <div class="slot-header">
-        <span class="slot-title">매화역수 작괘(作卦) 모드 및 수리 입력</span>
+        <span class="slot-title">매화역수 작괘(作卦) 방식</span>
         <div class="slot-inline-radios">
           <label class="radio-chip">
-            <input type="radio" name="meihua-cast-mode" value="time" ${!isNumbers ? 'checked' : ''} />
-            <span>시간 작괘 (연지+월+일+시)</span>
+            <input type="radio" name="meihua-cast-mode" value="auto" ${mode === 'auto' ? 'checked' : ''} />
+            <span>ROW 01 연동 (시각 기준=시간작괘 / 난수 시드=수리작괘)</span>
+          </label>
+          <label class="radio-chip">
+            <input type="radio" name="meihua-cast-mode" value="time" ${mode === 'time' ? 'checked' : ''} />
+            <span>선천 시간 작괘 고정 (연지+월+일+시)</span>
+          </label>
+          <label class="radio-chip">
+            <input type="radio" name="meihua-cast-mode" value="seed" ${mode === 'seed' ? 'checked' : ''} />
+            <span>난수 시드 수리 작괘</span>
           </label>
           <label class="radio-chip">
             <input type="radio" name="meihua-cast-mode" value="numbers" ${isNumbers ? 'checked' : ''} />
-            <span>후천 숫자 작괘 (상괘·하괘·동효 숫자 직접 입력)</span>
+            <span>후천 보수기괘 (숫자 3개 지정)</span>
           </label>
         </div>
-      </div>
-
-      <div class="slot-grid-3" style="${!isNumbers ? 'opacity:0.55;' : ''}">
-        <label class="slot-field">
-          <span class="slot-label">상괘용 숫자 (÷8 선천팔괘)</span>
-          <input type="number" class="input-mono" data-mh-field="upperNum" min="1" step="1" value="${uNum}" ${!isNumbers ? 'disabled' : ''} />
-        </label>
-        <label class="slot-field">
-          <span class="slot-label">하괘용 숫자 (÷8 선천팔괘)</span>
-          <input type="number" class="input-mono" data-mh-field="lowerNum" min="1" step="1" value="${lNum}" ${!isNumbers ? 'disabled' : ''} />
-        </label>
-        <label class="slot-field">
-          <span class="slot-label">동효용 숫자 (÷6 동효 위치)</span>
-          <input type="number" class="input-mono" data-mh-field="movingNum" min="1" step="1" value="${mNum}" ${!isNumbers ? 'disabled' : ''} />
-        </label>
       </div>
 
       ${
         isNumbers
           ? `
-        <div class="control-cluster">
-          <button type="button" class="btn-mono" data-mh-action="sum-ul">동효수 = 상괘수+하괘수 자동세팅</button>
-          <button type="button" class="btn-mono" data-mh-action="crypto-nums">진성 난수 3수 자동 생성</button>
+        <div class="slot-grid-3">
+          <label class="slot-field">
+            <span class="slot-label">상괘용 숫자 (÷8 선천팔괘)</span>
+            <input type="number" class="input-mono" data-mh-field="upperNum" min="1" step="1" value="${uNum}" />
+          </label>
+          <label class="slot-field">
+            <span class="slot-label">하괘용 숫자 (÷8 선천팔괘)</span>
+            <input type="number" class="input-mono" data-mh-field="lowerNum" min="1" step="1" value="${lNum}" />
+          </label>
+          <label class="slot-field">
+            <span class="slot-label">동효용 숫자 (÷6 동효 위치)</span>
+            <input type="number" class="input-mono" data-mh-field="movingNum" min="1" step="1" value="${mNum}" />
+          </label>
         </div>
       `
           : ''
@@ -93,42 +98,15 @@ export const meihuaEngine = {
       });
     });
 
-    const sumBtn = wrapper.querySelector('[data-mh-action="sum-ul"]');
-    if (sumBtn) {
-      sumBtn.addEventListener('click', () => {
-        updateOptions({ movingNum: uNum + lNum });
-      });
-    }
-
-    const randBtn = wrapper.querySelector('[data-mh-action="crypto-nums"]');
-    if (randBtn) {
-      randBtn.addEventListener('click', () => {
-        const arr = new Uint16Array(3);
-        if (typeof crypto !== 'undefined' && crypto.getRandomValues) {
-          crypto.getRandomValues(arr);
-        } else {
-          arr[0] = Math.floor(Math.random() * 64) + 1;
-          arr[1] = Math.floor(Math.random() * 64) + 1;
-          arr[2] = Math.floor(Math.random() * 64) + 1;
-        }
-        const a = (arr[0] % 64) + 1;
-        const b = (arr[1] % 64) + 1;
-        updateOptions({
-          castMode: 'numbers',
-          upperNum: a,
-          lowerNum: b,
-          movingNum: a + b,
-        });
-      });
-    }
-
     container.appendChild(wrapper);
   },
 
   compute(ctx) {
-    const s = ctx.primarySolar;
+    const s = ctx.horarySolar || ctx.primarySolar;
     const pillars = computeExactFourPillars(s);
-    const isNumbers = ctx.options?.castMode === 'numbers';
+    const rawMode = ctx.options?.castMode || 'auto';
+    const effectiveMode =
+      rawMode === 'auto' ? (ctx.timeBasis === 'seed' ? 'seed' : 'time') : rawMode;
 
     const yearBranchNum = BRANCH_INFO[pillars.year.branch].order1Based;
     const lunarMonthNum = pillars.lunar.month;
@@ -143,7 +121,34 @@ export const meihuaEngine = {
     let formulaDetailLower;
     let formulaDetailMoving;
 
-    if (!isNumbers) {
+    if (effectiveMode === 'seed') {
+      const rng = createSeededRng(ctx.seed, 'meihua-seed-numbers');
+      upperSum = rng.nextInt(1, 64);
+      lowerSum = rng.nextInt(1, 64);
+      movingSum = upperSum + lowerSum + hourBranchNum;
+
+      const uRem = mod8ToXiantian(upperSum);
+      const lRem = mod8ToXiantian(lowerSum);
+      const mRem = mod6ToLine(movingSum);
+
+      methodName = `난수 시드 후천 수리 작괘법 (Seed=${rng.seed})`;
+      formulaDetailUpper = `시드 제1수[${upperSum}] ÷ 8 나머지 ${upperSum % 8 === 0 ? '0(8로 치환)' : upperSum % 8} → 선천 ${uRem}수`;
+      formulaDetailLower = `시드 제2수[${lowerSum}] ÷ 8 나머지 ${lowerSum % 8 === 0 ? '0(8로 치환)' : lowerSum % 8} → 선천 ${lRem}수`;
+      formulaDetailMoving = `(제1수[${upperSum}] + 제2수[${lowerSum}] + 시지[${pillars.hour.branch}=${hourBranchNum}]) = ${movingSum} ÷ 6 나머지 ${movingSum % 6 === 0 ? '0(6으로 치환)' : movingSum % 6} → 제${mRem}효 발동`;
+    } else if (effectiveMode === 'numbers') {
+      methodName = '후천 보수기괘법 (상괘수·하괘수·동효수 수리 작괘)';
+      upperSum = Math.max(1, Math.trunc(Number(ctx.options?.upperNum) || 15));
+      lowerSum = Math.max(1, Math.trunc(Number(ctx.options?.lowerNum) || 22));
+      movingSum = Math.max(1, Math.trunc(Number(ctx.options?.movingNum) || upperSum + lowerSum));
+
+      const uRem = mod8ToXiantian(upperSum);
+      const lRem = mod8ToXiantian(lowerSum);
+      const mRem = mod6ToLine(movingSum);
+
+      formulaDetailUpper = `입력 상괘수[${upperSum}] ÷ 8 나머지 ${upperSum % 8 === 0 ? '0(8로 치환)' : upperSum % 8} → 선천 ${uRem}수`;
+      formulaDetailLower = `입력 하괘수[${lowerSum}] ÷ 8 나머지 ${lowerSum % 8 === 0 ? '0(8로 치환)' : lowerSum % 8} → 선천 ${lRem}수`;
+      formulaDetailMoving = `입력 동효수[${movingSum}] ÷ 6 나머지 ${movingSum % 6 === 0 ? '0(6으로 치환)' : movingSum % 6} → 제${mRem}효 발동`;
+    } else {
       methodName = '선천 시간 작괘법 (연지수+음력월+음력일+시지수)';
       upperSum = yearBranchNum + lunarMonthNum + lunarDayNum;
       lowerSum = upperSum + hourBranchNum;
@@ -156,24 +161,11 @@ export const meihuaEngine = {
       formulaDetailUpper = `연지[${pillars.year.branch}=${yearBranchNum}] + 음력월[${lunarMonthNum}] + 음력일[${lunarDayNum}] = ${upperSum} → ${upperSum} ÷ 8 나머지 ${upperSum % 8 === 0 ? '0(8로 치환)' : upperSum % 8} → 선천 ${uRem}수`;
       formulaDetailLower = `상괘합[${upperSum}] + 시지[${pillars.hour.branch}=${hourBranchNum}] = ${lowerSum} → ${lowerSum} ÷ 8 나머지 ${lowerSum % 8 === 0 ? '0(8로 치환)' : lowerSum % 8} → 선천 ${lRem}수`;
       formulaDetailMoving = `총합[${movingSum}] ÷ 6 나머지 ${movingSum % 6 === 0 ? '0(6으로 치환)' : movingSum % 6} → 제${mRem}효 발동`;
-    } else {
-      methodName = '후천 숫자 직접 작괘법 (상괘수·하괘수·동효수 수리 입력)';
-      upperSum = Math.max(1, Math.trunc(Number(ctx.options?.upperNum) || 15));
-      lowerSum = Math.max(1, Math.trunc(Number(ctx.options?.lowerNum) || 22));
-      movingSum = Math.max(1, Math.trunc(Number(ctx.options?.movingNum) || upperSum + lowerSum));
-
-      const uRem = mod8ToXiantian(upperSum);
-      const lRem = mod8ToXiantian(lowerSum);
-      const mRem = mod6ToLine(movingSum);
-
-      formulaDetailUpper = `입력 상괘수[${upperSum}] ÷ 8 나머지 ${upperSum % 8 === 0 ? '0(8로 치환)' : upperSum % 8} → 선천 ${uRem}수`;
-      formulaDetailLower = `입력 하괘수[${lowerSum}] ÷ 8 나머지 ${lowerSum % 8 === 0 ? '0(8로 치환)' : lowerSum % 8} → 선천 ${lRem}수`;
-      formulaDetailMoving = `입력 동효수[${movingSum}] ÷ 6 나머지 ${movingSum % 6 === 0 ? '0(6으로 치환)' : movingSum % 6} → 제${mRem}효 발동`;
     }
 
     const upperTrigram = getTrigramByXiantianNum(mod8ToXiantian(upperSum));
     const lowerTrigram = getTrigramByXiantianNum(mod8ToXiantian(lowerSum));
-    const movingLine = mod6ToLine(movingSum); // 1..6
+    const movingLine = mod6ToLine(movingSum);
 
     const origHex = getHexagramByTrigrams(upperTrigram, lowerTrigram);
     const mutualHex = getMutualHexagram(origHex.lines);
@@ -211,6 +203,7 @@ export const meihuaEngine = {
     const totalQiShu = baseNumSum + mutualNumSum + changedNumSum;
 
     const linesOut = [
+      `[IF4EVER ORACLE TELEMETRY // ${ctx.engine.no}. ${ctx.engine.nameKo} (${ctx.engine.nameEn})]`,
       `- 점사 시각: 표준시 ${s.formatted.civil} / 적용시각 ${s.formatted.effective} (${s.formatted.utcOffsetLabel}, 관측지: ${ctx.geo.label})`,
       `- 진태양시 반영 여부: ${ctx.useTrueSolarTime ? `적용됨 [총 보정 ${s.formatted.rawTotalOffsetKo} = 경도 ${s.formatted.longitudeOffsetKo} + 균시차 ${s.formatted.equationOfTimeKo}]` : `미적용 [참고 진태양시: ${s.formatted.trueSolar}]`}`,
       `- 사주 간지: 연주 ${pillars.year.ganZhi}(${pillars.year.ko}) / 월주 ${pillars.month.ganZhi}(${pillars.month.ko}) / 일주 ${pillars.day.ganZhi}(${pillars.day.ko}) / 시주 ${pillars.hour.ganZhi}(${pillars.hour.ko})`,

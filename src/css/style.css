@@ -7,6 +7,8 @@
   --border: #D8D8D5;
   --accent: #141414;
   --accent-contrast: #FFFFFF;
+  --status-active: #141414;
+  --grid-dot: rgba(20, 20, 20, 0.05);
 }
 
 *,
@@ -1810,5 +1812,771 @@ input[type="time"].input-mono::-webkit-date-and-time-value {
 
   .slot-grid-6 {
     grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* ==========================================================================
+   Unified IF4EVER Category-Grouped Directory, CSPRNG Seed & 3D/SVG Visual Stage
+   ========================================================================== */
+
+a.channel-card {
+  text-decoration: none;
+  color: inherit;
+}
+
+.directory-category-list {
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+}
+
+.directory-category-section {
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+}
+
+.directory-category-header {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 6px 12px;
+  padding: 9px 14px;
+  border: 1px solid var(--border);
+  border-bottom: none;
+  background-color: var(--surface-subtle);
+}
+
+.directory-category-title-wrap {
+  display: inline-flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 8px 10px;
+}
+
+.directory-category-title {
+  margin: 0;
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 12.5px;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  color: var(--text);
+}
+
+.directory-category-sub {
+  font-family: 'JetBrains Mono', 'Pretendard Variable', monospace;
+  font-size: 11px;
+  color: var(--muted);
+}
+
+.directory-category-count {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 10.5px;
+  font-weight: 600;
+  color: var(--muted);
+}
+
+.card-serial {
+  font-size: 11px;
+  letter-spacing: 0.02em;
+}
+
+/* ROW 01: CSPRNG Seed & Live Entropy Status Bar */
+.entropy-status-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px 14px;
+  padding: 7px 10px;
+  border: 1px solid var(--border);
+  background-color: var(--bg);
+}
+
+.entropy-status-bar.is-inactive {
+  opacity: 0.56;
+}
+
+.entropy-status-readout {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px 8px;
+  font-family: 'JetBrains Mono', 'Pretendard Variable', monospace;
+  font-size: 11px;
+  color: var(--muted);
+  min-width: 0;
+}
+
+.entropy-status-readout strong {
+  color: var(--text);
+  font-weight: 600;
+}
+
+.entropy-dot {
+  width: 7px;
+  height: 7px;
+  background-color: var(--status-active);
+  display: inline-block;
+  flex: 0 0 7px;
+  transition: transform 80ms linear, opacity 80ms linear;
+}
+
+.entropy-dot.is-pulsing {
+  transform: scale(1.35);
+}
+
+.entropy-divider {
+  color: var(--border);
+}
+
+.seed-control-group {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  min-width: 0;
+  max-width: 100%;
+}
+
+.seed-input {
+  width: 230px;
+  background-color: var(--surface);
+}
+
+/* Workspace Ritual Execution Bar */
+.workspace-ritual-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+  padding: 10px 16px;
+  border-bottom: 1px solid var(--border);
+  background-color: var(--surface-subtle);
+}
+
+.ritual-action-cluster,
+.ritual-meta-cluster {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+/* Geomancy Punctatio Pad Grid */
+.manual-positions-box {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  background-color: var(--surface);
+  min-width: 0;
+}
+
+.manual-positions-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+  gap: 8px;
+  width: 100%;
+}
+
+.manual-pos-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 8px;
+  border: 1px solid var(--border);
+  background-color: var(--bg);
+  min-width: 0;
+}
+
+.manual-pos-label {
+  font-family: 'JetBrains Mono', 'Pretendard Variable', monospace;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--text);
+  flex: 0 0 124px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Visual Stage (3D WebGL Physics & Dual RWS/SVG Canvas) */
+.visual-stage-wrapper {
+  border-bottom: 1px solid var(--border);
+  background-color: var(--surface);
+}
+
+.visual-stage-wrapper.is-collapsed .visual-stage {
+  display: none;
+}
+
+.visual-stage-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+  padding: 8px 16px;
+  border-bottom: 1px solid var(--border);
+  background-color: var(--surface);
+}
+
+.visual-stage-wrapper.is-collapsed .visual-stage-header {
+  border-bottom: none;
+}
+
+.visual-stage-title-wrap {
+  display: inline-flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 6px 10px;
+}
+
+.visual-stage-index {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  color: var(--text);
+}
+
+.visual-stage-caption {
+  font-family: 'JetBrains Mono', 'Pretendard Variable', monospace;
+  font-size: 11px;
+  color: var(--muted);
+}
+
+.visual-stage-tools {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.visual-stage {
+  position: relative;
+  width: 100%;
+  min-height: 300px;
+  background-color: var(--bg);
+  background-image:
+    linear-gradient(to right, var(--grid-dot) 1px, transparent 1px),
+    linear-gradient(to bottom, var(--grid-dot) 1px, transparent 1px);
+  background-size: 24px 24px;
+  overflow: hidden;
+}
+
+.webgl-stage-mount {
+  position: relative;
+  width: 100%;
+  height: 380px;
+  cursor: grab;
+  touch-action: none;
+}
+
+.webgl-stage-mount:active {
+  cursor: grabbing;
+}
+
+.webgl-stage-mount canvas {
+  display: block;
+  width: 100% !important;
+  height: 100% !important;
+}
+
+.webgl-hud-overlay {
+  position: absolute;
+  left: 12px;
+  bottom: 10px;
+  right: 12px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 6px;
+  pointer-events: none;
+  font-family: 'JetBrains Mono', 'Pretendard Variable', monospace;
+  font-size: 10.5px;
+  color: var(--muted);
+}
+
+.webgl-hud-pill {
+  padding: 2px 7px;
+  border: 1px solid var(--border);
+  background-color: var(--surface);
+}
+
+.svg-stage-mount {
+  width: 100%;
+  min-height: 300px;
+  padding: 18px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+}
+
+/* Dual RWS/SVG Card Spread, Grand Tableau Overlays & Geomancy Shield */
+.card-stage-shell {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  min-width: 0;
+}
+
+.card-stage-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px 14px;
+  padding: 8px 12px;
+  border: 1px solid var(--border);
+  background-color: var(--surface);
+}
+
+.tableau-overlay-controls {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 14px;
+}
+
+.tableau-board-wrap {
+  position: relative;
+  width: 100%;
+  overflow-x: auto;
+  padding: 4px 2px;
+}
+
+.oracle-card-grid {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: stretch;
+  justify-content: center;
+  gap: 12px;
+  width: 100%;
+}
+
+.oracle-tableau-grid {
+  display: grid;
+  gap: 8px;
+  width: 100%;
+  position: relative;
+  z-index: 1;
+}
+
+.oracle-tableau-grid.layout-3x3 {
+  grid-template-columns: repeat(3, minmax(120px, 152px));
+  justify-content: center;
+  gap: 12px;
+}
+
+.oracle-tableau-grid.layout-8x4-4 {
+  grid-template-columns: repeat(8, minmax(96px, 1fr));
+  min-width: 820px;
+}
+
+.oracle-tableau-grid.layout-9x4 {
+  grid-template-columns: repeat(9, minmax(92px, 1fr));
+  min-width: 890px;
+}
+
+.oracle-card-frame {
+  width: 162px;
+  border: 1px solid var(--border);
+  background-color: var(--surface);
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  padding: 8px;
+  gap: 7px;
+  cursor: pointer;
+  transition: background-color 80ms linear, border-color 80ms linear;
+  position: relative;
+}
+
+.oracle-card-frame:hover {
+  border-color: var(--accent);
+  background-color: var(--surface-subtle);
+}
+
+.oracle-card-frame.is-compact {
+  width: 100%;
+  padding: 5px;
+  gap: 5px;
+}
+
+.oracle-card-frame.is-significator {
+  border-color: var(--accent);
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+  background-color: var(--surface-subtle);
+}
+
+.oracle-card-frame.is-knight-target {
+  border-color: var(--accent);
+  outline: 1px solid var(--accent);
+  outline-offset: -3px;
+}
+
+.oracle-card-frame.is-mirror-target {
+  border-style: dashed;
+  border-color: var(--accent);
+}
+
+.oracle-card-pos {
+  font-family: 'JetBrains Mono', 'Pretendard Variable', monospace;
+  font-size: 10px;
+  color: var(--muted);
+  border-bottom: 1px solid var(--border);
+  padding-bottom: 4px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+}
+
+.card-pos-text {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.card-pos-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  flex: 0 0 auto;
+}
+
+.card-pos-actions strong {
+  color: var(--text);
+  font-size: 9.5px;
+}
+
+.tableau-pin-btn {
+  padding: 0 4px;
+  height: 16px;
+  border: 1px solid var(--border);
+  background-color: var(--bg);
+  color: var(--text);
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 10px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.tableau-pin-btn:hover {
+  background-color: var(--accent);
+  color: var(--accent-contrast);
+  border-color: var(--accent);
+}
+
+.oracle-card-art {
+  width: 100%;
+  aspect-ratio: 3 / 5;
+  border: 1px solid var(--border);
+  background-color: var(--bg);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  position: relative;
+}
+
+.oracle-card-art.is-reversed img,
+.oracle-card-art.is-reversed svg {
+  transform: rotate(180deg);
+}
+
+.oracle-card-art img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.oracle-card-art svg {
+  width: 100%;
+  height: 100%;
+  display: block;
+  color: var(--text);
+}
+
+.oracle-card-meta {
+  font-family: 'JetBrains Mono', 'Pretendard Variable', monospace;
+  font-size: 10.5px;
+  line-height: 1.35;
+  border-top: 1px solid var(--border);
+  padding-top: 5px;
+}
+
+.oracle-card-meta strong {
+  display: block;
+  color: var(--text);
+  font-size: 11px;
+  overflow-wrap: break-word;
+}
+
+.oracle-card-frame.is-compact .oracle-card-meta strong {
+  font-size: 10px;
+}
+
+.oracle-card-meta span {
+  color: var(--muted);
+  display: block;
+  font-size: 9.5px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.tableau-overlay-svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  z-index: 3;
+  color: var(--accent);
+}
+
+.geomancy-dual-stage {
+  display: grid;
+  grid-template-columns: minmax(0, 1.48fr) minmax(0, 1fr);
+  gap: 14px;
+  width: 100%;
+  align-items: stretch;
+}
+
+.geomancy-panel {
+  border: 1px solid var(--border);
+  background-color: var(--surface);
+  padding: 12px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 0;
+}
+
+/* Card Zoom & Iconography Detail Modal (#card-zoom-modal) */
+.card-zoom-modal {
+  position: fixed;
+  inset: 0;
+  z-index: 950;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 18px;
+}
+
+.card-zoom-backdrop {
+  position: absolute;
+  inset: 0;
+  background-color: rgba(15, 15, 14, 0.72);
+}
+
+.card-zoom-panel {
+  position: relative;
+  z-index: 1;
+  width: 100%;
+  max-width: 760px;
+  max-height: calc(100vh - 36px);
+  overflow-y: auto;
+  border: 1px solid var(--accent);
+  background-color: var(--surface);
+}
+
+.card-zoom-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+  padding: 10px 14px;
+  border-bottom: 1px solid var(--border);
+  background-color: var(--surface-subtle);
+}
+
+.card-zoom-title-group {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  min-width: 0;
+}
+
+.card-zoom-title {
+  font-size: 14.5px;
+  font-weight: 700;
+}
+
+.card-zoom-actions {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.card-zoom-body {
+  display: grid;
+  grid-template-columns: 260px minmax(0, 1fr);
+  gap: 18px;
+  padding: 18px;
+  align-items: start;
+}
+
+.card-zoom-art {
+  width: 100%;
+  aspect-ratio: 3 / 5;
+  border: 1px solid var(--accent);
+  background-color: var(--bg);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+}
+
+.card-zoom-art.is-reversed img,
+.card-zoom-art.is-reversed svg {
+  transform: rotate(180deg);
+}
+
+.card-zoom-art img,
+.card-zoom-art svg {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+  color: var(--text);
+}
+
+.card-zoom-details {
+  display: flex;
+  flex-direction: column;
+  border-top: 1px solid var(--border);
+}
+
+.zoom-detail-row {
+  display: grid;
+  grid-template-columns: 122px minmax(0, 1fr);
+  gap: 10px;
+  padding: 8px 0;
+  border-bottom: 1px solid var(--border);
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.zoom-detail-key {
+  font-family: 'JetBrains Mono', 'Pretendard Variable', monospace;
+  font-size: 11px;
+  color: var(--muted);
+}
+
+.zoom-detail-val {
+  color: var(--text);
+  overflow-wrap: break-word;
+}
+
+@media (max-width: 980px) {
+  .geomancy-dual-stage {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 768px) {
+  .segmented-basis {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .entropy-status-bar,
+  .workspace-ritual-bar,
+  .visual-stage-header {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 8px;
+  }
+
+  .seed-control-group,
+  .seed-field {
+    width: 100%;
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .seed-input {
+    width: 100%;
+  }
+
+  .ritual-action-cluster {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    width: 100%;
+  }
+
+  .manual-positions-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .manual-pos-row {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .manual-pos-label {
+    flex: 0 0 auto;
+    white-space: normal;
+  }
+
+  .webgl-stage-mount {
+    height: 300px;
+  }
+
+  .svg-stage-mount {
+    padding: 12px;
+    min-height: 240px;
+  }
+
+  .oracle-card-grid .oracle-card-frame {
+    width: calc(50% - 6px);
+    min-width: 132px;
+  }
+
+  .oracle-tableau-grid.layout-3x3 {
+    grid-template-columns: repeat(3, minmax(92px, 1fr));
+    gap: 6px;
+  }
+
+  .card-zoom-body {
+    grid-template-columns: minmax(0, 1fr);
+    padding: 14px;
+  }
+
+  .card-zoom-art {
+    max-width: 220px;
+    margin: 0 auto;
+  }
+
+  .zoom-detail-row {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 2px;
+  }
+}
+
+@media (max-width: 520px) {
+  .segmented-basis {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 360px) {
+  .oracle-card-grid .oracle-card-frame {
+    width: 100%;
   }
 }

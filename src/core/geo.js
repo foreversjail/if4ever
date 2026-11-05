@@ -168,10 +168,20 @@ export function estimateUtcOffsetFromPlace(lat, lon, countryCode = '') {
 /**
  * Browser GPS detection via navigator.geolocation.
  */
-export function detectGpsLocation(options = { enableHighAccuracy: true, timeout: 10000, maximumAge: 60000 }) {
+export function detectGpsLocation(
+  options = { enableHighAccuracy: true, timeout: 10000, maximumAge: 60000 },
+  lang = 'ko'
+) {
+  const isEn = lang === 'en';
   return new Promise((resolve, reject) => {
     if (typeof navigator === 'undefined' || !navigator.geolocation) {
-      reject(new Error('현재 브라우저 환경에서 GPS 위치 정보(navigator.geolocation)를 지원하지 않습니다.'));
+      reject(
+        new Error(
+          isEn
+            ? 'Browser Geolocation (navigator.geolocation) is not supported in this environment.'
+            : '현재 브라우저 환경에서 GPS 위치 정보(navigator.geolocation)를 지원하지 않습니다.'
+        )
+      );
       return;
     }
 
@@ -182,7 +192,9 @@ export function detectGpsLocation(options = { enableHighAccuracy: true, timeout:
         const localUtcOffset = -(new Date().getTimezoneOffset() / 60);
         resolve({
           id: 'custom-gps',
-          name: `GPS 현재 위치 (${lat.toFixed(4)}, ${lon.toFixed(4)})`,
+          name: isEn
+            ? `GPS Current Location (${lat.toFixed(4)}, ${lon.toFixed(4)})`
+            : `GPS 현재 위치 (${lat.toFixed(4)}, ${lon.toFixed(4)})`,
           lat,
           lon,
           utcOffset: localUtcOffset,
@@ -190,12 +202,18 @@ export function detectGpsLocation(options = { enableHighAccuracy: true, timeout:
         });
       },
       (err) => {
-        const messages = {
-          1: '위치 정보 접근 권한이 거부되었습니다. 브라우저 권한 설정을 확인해 주세요.',
-          2: '현재 위치 신호를 확인할 수 없습니다.',
-          3: 'GPS 위치 요청 시간이 초과되었습니다.',
-        };
-        reject(new Error(messages[err.code] || `GPS 오류: ${err.message}`));
+        const messages = isEn
+          ? {
+              1: 'Location permission denied. Please check your browser permission settings.',
+              2: 'Unable to determine current GPS position.',
+              3: 'GPS location request timed out.',
+            }
+          : {
+              1: '위치 정보 접근 권한이 거부되었습니다. 브라우저 권한 설정을 확인해 주세요.',
+              2: '현재 위치 신호를 확인할 수 없습니다.',
+              3: 'GPS 위치 요청 시간이 초과되었습니다.',
+            };
+        reject(new Error(messages[err.code] || (isEn ? `GPS Error: ${err.message}` : `GPS 오류: ${err.message}`)));
       },
       options
     );
@@ -205,7 +223,8 @@ export function detectGpsLocation(options = { enableHighAccuracy: true, timeout:
 /**
  * OpenStreetMap Nominatim Geocoding Search (Method B).
  */
-export async function searchNominatim(query) {
+export async function searchNominatim(query, lang = 'ko') {
+  const isEn = lang === 'en';
   const trimmed = String(query || '').trim();
   if (!trimmed) {
     return [];
@@ -221,12 +240,16 @@ export async function searchNominatim(query) {
     method: 'GET',
     headers: {
       Accept: 'application/json',
-      'Accept-Language': 'ko,en;q=0.8',
+      'Accept-Language': isEn ? 'en,ko;q=0.6' : 'ko,en;q=0.8',
     },
   });
 
   if (!response.ok) {
-    throw new Error(`Nominatim 검색 응답 오류 (HTTP ${response.status})`);
+    throw new Error(
+      isEn
+        ? `Nominatim geocoding request failed (HTTP ${response.status})`
+        : `Nominatim 검색 응답 오류 (HTTP ${response.status})`
+    );
   }
 
   const rawList = await response.json();

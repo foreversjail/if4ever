@@ -6,27 +6,37 @@ export const PROMPT_PRESETS = [
   {
     id: 'none',
     label: '없음(순수 데이터만)',
+    labelEn: 'None (Raw Data Only)',
     focusTag: '',
+    focusTagEn: '',
   },
   {
     id: 'natal_comprehensive',
     label: '종합 기질/운명',
+    labelEn: 'Comprehensive Natal Reading',
     focusTag: '종합 기질/운명',
+    focusTagEn: 'Comprehensive Natal Reading',
   },
   {
     id: 'horary_yesno',
     label: '사건 성패(Yes/No)',
+    labelEn: 'Outcome & Yes/No Judgment',
     focusTag: '사건 성패(Yes/No)',
+    focusTagEn: 'Outcome & Yes/No Judgment',
   },
   {
     id: 'synastry_mind',
     label: '상대방 심리/궁합',
+    labelEn: 'Partner Psychology & Synastry',
     focusTag: '상대방 심리/궁합',
+    focusTagEn: 'Partner Psychology & Synastry',
   },
   {
     id: 'timing_forecast',
     label: '시기/타이밍 예측',
+    labelEn: 'Timing & Forecast',
     focusTag: '시기/타이밍 예측',
+    focusTagEn: 'Timing & Forecast',
   },
 ];
 
@@ -34,21 +44,22 @@ export function getPresetById(presetId) {
   return PROMPT_PRESETS.find((p) => p.id === presetId) || PROMPT_PRESETS[0];
 }
 
-export function resolveQuestionBody({ question = '', presetId = 'none' } = {}) {
+export function resolveQuestionBody({ question = '', presetId = 'none', lang = 'ko' } = {}) {
   const cleanQuestion = String(question || '').replace(/\s+/g, ' ').trim();
   if (!cleanQuestion) {
     return '';
   }
 
   const preset = getPresetById(presetId);
-  if (preset.id === 'none' || !preset.focusTag) {
+  const activeTag = lang === 'en' ? preset.focusTagEn || preset.focusTag : preset.focusTag;
+  if (preset.id === 'none' || !activeTag) {
     return cleanQuestion;
   }
-  return `${preset.focusTag}: ${cleanQuestion}`;
+  return `${activeTag}: ${cleanQuestion}`;
 }
 
-export function buildMinimalWrapper({ question = '', presetId = 'none' } = {}) {
-  return resolveQuestionBody({ question, presetId });
+export function buildMinimalWrapper({ question = '', presetId = 'none', lang = 'ko' } = {}) {
+  return resolveQuestionBody({ question, presetId, lang });
 }
 
 /**
@@ -59,6 +70,7 @@ export function buildPromptPayload({
   includeWrapper = false,
   question = '',
   presetId = 'none',
+  lang = 'ko',
 }) {
   const validBlocks = (Array.isArray(chartBlocks) ? chartBlocks : [chartBlocks])
     .map((block) => String(block ?? '').replace(/\s+$/, ''))
@@ -70,7 +82,7 @@ export function buildPromptPayload({
     return rawDataSection;
   }
 
-  const wrapper = buildMinimalWrapper({ question, presetId });
+  const wrapper = buildMinimalWrapper({ question, presetId, lang });
   if (!wrapper) {
     return rawDataSection;
   }
@@ -85,12 +97,15 @@ export function buildMultiSystemBundlePayload({
   includeWrapper = true,
   question = '',
   presetId = 'none',
+  lang = 'ko',
 }) {
   const sections = bundleItems
     .map((item) => {
       const cleanBlock = String(item.rawText ?? '').replace(/\s+$/, '');
       if (!cleanBlock) return '';
-      return `=== ${item.nameKo} ===\n${cleanBlock}`;
+      const headerTitle =
+        lang === 'en' ? item.nameEn || item.nameKo : item.nameKo;
+      return `=== ${headerTitle} ===\n${cleanBlock}`;
     })
     .filter(Boolean);
 
@@ -99,7 +114,7 @@ export function buildMultiSystemBundlePayload({
     return bodySection;
   }
 
-  const questionBody = resolveQuestionBody({ question, presetId });
+  const questionBody = resolveQuestionBody({ question, presetId, lang });
   if (!questionBody) {
     return bodySection;
   }

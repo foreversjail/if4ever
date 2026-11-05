@@ -6,7 +6,47 @@
     <meta name="robots" content="index, follow" />
     <meta name="googlebot" content="index, follow" />
     <meta name="noml" content="true" />
-    <title>IF4EVER</title>
+    <title>IF4EVER브</title>
+    <meta
+      name="description"
+      content="사주팔자, 자미두수, 기문둔갑, 대육임, 서양·베딕 점성술부터 주역 대연설시, 육효 문왕괘 3D 동전 투척, 웨이트 타로, 레노먼드, 지오맨시까지 26대 정통 역학·오라클 원시 데이터를 무손실 연산하는 IF4EVER 통합 엔진."
+    />
+    <meta
+      name="keywords"
+      content="IF4EVER, 사주팔자, 자미두수, 기문둔갑, 대육임, 태을신수, 하락이수, 숙요점성술, 구성기학, 서양점성술, 호라리, 인도점성술, 주역 대연설시, 육효 문왕괘, 매화역수, 웨이트 타로, 엘더 푸타크 룬, 점성술 주사위, 레노먼드, 중세 지오맨시, 킵퍼 카드, 플레잉 카드, 아스트라갈로만시"
+    />
+    <link rel="canonical" href="https://if4ever.ywsz.work/" />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="IF4EVER" />
+    <meta property="og:locale" content="ko_KR" />
+    <meta
+      property="og:title"
+      content="IF4EVER"
+    />
+    <meta
+      property="og:description"
+      content="사주팔자, 자미두수, 기문둔갑, 대육임, 서양·베딕 점성술부터 주역 대연설시, 육효 문왕괘 3D 동전 투척, 웨이트 타로, 레노먼드, 지오맨시까지 26대 정통 역학·오라클 원시 데이터를 무손실 연산하는 IF4EVER 통합 엔진."
+    />
+    <meta property="og:url" content="https://if4ever.ywsz.work/" />
+    <meta name="twitter:card" content="summary" />
+    <meta
+      name="twitter:title"
+      content="IF4EVER"
+    />
+    <meta
+      name="twitter:description"
+      content="동서양 명리·점성·오라클 무손실 원시 데이터 &amp; 3D 물리 시뮬레이션 아카이브."
+    />
+    <script id="seo-jsonld" type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@type": "WebSite",
+        "name": "IF4EVER",
+        "url": "https://if4ever.ywsz.work/",
+        "inLanguage": "ko-KR",
+        "description": "동서양 명리·점성·오라클 무손실 원시 데이터 아카이브 및 3D 리추얼 물리 연산 엔진"
+      }
+    </script>
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
@@ -25,11 +65,19 @@
     <div class="app-shell">
       <header id="global-frame" class="global-frame">
         <div class="global-topbar">
-          <a href="#/" id="brand-logo" class="brand-link" title="디렉토리 메뉴판으로 이동">
+          <a href="/" id="brand-logo" class="brand-link" title="디렉토리 메뉴판으로 이동">
             <span class="brand-title">IF4EVER</span>
-            <span class="brand-sub">DIVINATION RAW ENGINE v1.0</span>
+            <span class="brand-sub">DIVINATION &amp; ORACLE ENGINE v2.0</span>
           </a>
           <div class="topbar-actions topbar-main-actions">
+            <button
+              type="button"
+              id="btn-share-url-top"
+              class="btn-mono"
+              title="현재 시공간·지리·시드·장바구니 설정이 담긴 공유 URL 복사"
+            >
+              🔗 URL 공유
+            </button>
             <button type="button" id="btn-collapse-controls" class="btn-mono">▲ 입력 접기</button>
             <button
               type="button"
@@ -39,7 +87,14 @@
             >
               번들 (0)
             </button>
-            <button type="button" id="btn-link-if4tune" class="btn-mono">IF4TUNE ↗</button>
+            <button
+              type="button"
+              id="btn-lang-toggle"
+              class="btn-mono"
+              title="Switch to English / 영어로 전환"
+            >
+              🌐 EN
+            </button>
           </div>
         </div>
 
@@ -47,7 +102,7 @@
           type="button"
           id="collapsed-summary-bar"
           class="collapsed-summary-bar"
-          title="클릭하여 시공간·지리·질문 컨트롤 패널 펼치기"
+          title="클릭하여 시공간·시드·지리·질문 컨트롤 패널 펼치기"
         >
           <span>
             <strong id="collapsed-summary-tag">NATAL</strong>
@@ -57,7 +112,7 @@
         </button>
 
         <div class="global-controls" id="global-controls">
-          <!-- 입력 행 1: 시공간 데이터 -->
+          <!-- 입력 행 1: 시공간 데이터 & 난수 시드 -->
           <div class="control-row">
             <div class="row-head">
               <span class="row-index">ROW 01 // TIME</span>
@@ -65,12 +120,15 @@
             </div>
             <div class="row-body">
               <div class="control-cluster control-cluster-basis">
-                <div class="segmented-group segmented-basis" role="tablist" aria-label="시각 기준 전환">
+                <div class="segmented-group segmented-basis" role="tablist" aria-label="시공간·시드 기준 전환">
                   <button type="button" class="segmented-btn is-active" data-basis-btn="natal">
                     출생 기준 (Natal)
                   </button>
                   <button type="button" class="segmented-btn" data-basis-btn="horary">
-                    점사/현재 기준 (Horary/Divination)
+                    점사/현재 기준 (Horary)
+                  </button>
+                  <button type="button" class="segmented-btn" data-basis-btn="seed">
+                    난수 시드 (Seed)
                   </button>
                 </div>
 
@@ -104,6 +162,33 @@
                 </div>
 
                 <span id="other-basis-summary" class="other-basis-summary"></span>
+              </div>
+
+              <!-- CSPRNG 진성 난수 시드 결합 바 -->
+              <div id="entropy-status-bar" class="entropy-status-bar is-inactive">
+                <div class="entropy-status-readout">
+                  <span id="entropy-pulse-dot" class="entropy-dot" aria-hidden="true"></span>
+                  <span>Web Crypto CSPRNG + 물리 엔트로피:</span>
+                  <strong id="entropy-pool-hash">0x00000000</strong>
+                  <span class="entropy-divider">|</span>
+                  <span>수집 샘플 <strong id="entropy-sample-count">0</strong>회</span>
+                </div>
+                <div class="seed-control-group">
+                  <label class="field-inline seed-field">
+                    <span class="field-tag">SEED 난수 시드:</span>
+                    <input
+                      type="text"
+                      id="input-seed-value"
+                      class="input-mono seed-input"
+                      spellcheck="false"
+                      autocomplete="off"
+                      aria-label="재현 가능한 난수 시드 문자열"
+                    />
+                  </label>
+                  <button type="button" id="btn-reroll-seed" class="btn-mono btn-solid">
+                    🎲 새 난수 시드
+                  </button>
+                </div>
               </div>
 
               <div class="solar-status-bar">
@@ -297,7 +382,7 @@
             </div>
           </div>
 
-          <!-- 입력 행 4: 프로필 관리 (LocalStorage) & URL 공유 -->
+          <!-- 입력 행 4: 프로필 관리 (LocalStorage) -->
           <div class="control-row">
             <div class="row-head">
               <span class="row-index">ROW 04 // PROFILE</span>
@@ -313,7 +398,7 @@
                     class="input-mono profile-name-input"
                     placeholder="이름/호칭 (예: 본인, 가족)"
                   />
-                  <button type="submit" class="btn-mono btn-profile-save">현재 출생·위치 저장</button>
+                  <button type="submit" class="btn-mono btn-profile-save">저장</button>
                 </form>
               </div>
               <div id="profile-chips-mount" class="profile-chips-list">
@@ -364,551 +449,567 @@
       </section>
 
       <main id="view-mount">
-        <!-- 정적 뷰 1: 17개 역학 디렉토리 메뉴판 (#/) -->
+        <!-- 정적 뷰 1: 4대 카테고리별 26개 역학·오라클 디렉토리 메뉴판 (/) -->
         <section id="view-directory">
           <div class="directory-toolbar">
             <div id="directory-heading" class="directory-heading">
-              DIRECTORY // 17 SYSTEMS INDEXED
+              DIRECTORY // 26 SYSTEMS INDEXED
             </div>
             <div class="directory-filters">
-              <button type="button" class="btn-mono is-active" data-dir-filter="ALL">ALL (17)</button>
+              <button type="button" class="btn-mono is-active" data-dir-filter="ALL">ALL (26)</button>
               <button type="button" class="btn-mono" data-dir-filter="NATAL">NATAL (10)</button>
               <button type="button" class="btn-mono" data-dir-filter="HORARY">HORARY (5)</button>
-              <button type="button" class="btn-mono" data-dir-filter="DIVINATION">DIVINATION (2)</button>
+              <button type="button" class="btn-mono" data-dir-filter="ORACLE (EASTERN)">ORACLE (EASTERN) (3)</button>
+              <button type="button" class="btn-mono" data-dir-filter="ORACLE (WESTERN)">ORACLE (WESTERN) (8)</button>
             </div>
           </div>
 
-          <div class="directory-grid">
-            <!-- 01. 사주팔자 -->
-            <article
-              class="channel-card"
-              data-engine-card="saju"
-              data-category="NATAL"
-              tabindex="0"
-              role="link"
-              aria-label="사주팔자 워크스페이스 열기"
-            >
-              <div>
-                <div class="card-top">
-                  <span class="card-serial">01</span>
-                  <span class="card-category">NATAL</span>
+          <div class="directory-category-list">
+            <!-- ==================== CATEGORY 1: NATAL (10) ==================== -->
+            <section class="directory-category-section" data-category-section="NATAL">
+              <div class="directory-category-header">
+                <div class="directory-category-title-wrap">
+                  <h2 class="directory-category-title">NATAL</h2>
+                  <span class="directory-category-sub">출생 선천 명반 · 평생 운명 구조</span>
                 </div>
-                <div class="card-names">
-                  <div class="card-title-ko">사주팔자</div>
-                  <div class="card-title-hanja">四柱八字</div>
-                  <div class="card-title-en">Four Pillars of Destiny (BaZi)</div>
-                </div>
+                <span class="directory-category-count">10 SYSTEMS</span>
               </div>
-              <div class="card-bottom">
-                <span class="card-school" title="자평명리 · 정밀 태양황경 절기">자평명리 · 정밀 태양황경 절기</span>
-                <button
-                  type="button"
-                  class="btn-mono card-cart-btn"
-                  data-quick-cart="saju"
-                  title="프롬프트 번들에 담기/제거"
-                >+ 번들 담기</button>
-              </div>
-            </article>
+              <div class="directory-grid">
+                <!-- NATAL-01-사주팔자 -->
+                <article class="channel-card" data-engine-card="saju" data-category="NATAL">
+                  <div>
+                    <div class="card-top">
+                      <span class="card-serial">NATAL-01</span>
+                      <span class="card-category">NATAL</span>
+                    </div>
+                    <a href="/saju" class="card-names" data-engine-link="saju">
+                      <div class="card-title-ko">사주팔자</div>
+                      <div class="card-title-hanja">四柱八字</div>
+                      <div class="card-title-en">Four Pillars of Destiny (BaZi)</div>
+                    </a>
+                  </div>
+                  <div class="card-bottom">
+                    <span class="card-school" title="자평명리 · 정밀 태양황경 절기">자평명리 · 정밀 태양황경 절기</span>
+                    <button type="button" class="btn-mono card-cart-btn" data-quick-cart="saju" title="프롬프트 번들에 담기/제거">+ 번들 담기</button>
+                  </div>
+                </article>
 
-            <!-- 02. 자미두수 -->
-            <article
-              class="channel-card"
-              data-engine-card="ziwei"
-              data-category="NATAL"
-              tabindex="0"
-              role="link"
-              aria-label="자미두수 워크스페이스 열기"
-            >
-              <div>
-                <div class="card-top">
-                  <span class="card-serial">02</span>
-                  <span class="card-category">NATAL</span>
-                </div>
-                <div class="card-names">
-                  <div class="card-title-ko">자미두수</div>
-                  <div class="card-title-hanja">紫微斗數</div>
-                  <div class="card-title-en">Zi Wei Dou Shu</div>
-                </div>
-              </div>
-              <div class="card-bottom">
-                <span class="card-school" title="중주·삼합·비성사화 통합파 (三合·四化)">중주·삼합·비성사화 통합파 (三合·四化)</span>
-                <button
-                  type="button"
-                  class="btn-mono card-cart-btn"
-                  data-quick-cart="ziwei"
-                  title="프롬프트 번들에 담기/제거"
-                >+ 번들 담기</button>
-              </div>
-            </article>
+                <!-- NATAL-02-자미두수 -->
+                <article class="channel-card" data-engine-card="ziwei" data-category="NATAL">
+                  <div>
+                    <div class="card-top">
+                      <span class="card-serial">NATAL-02</span>
+                      <span class="card-category">NATAL</span>
+                    </div>
+                    <a href="/ziwei" class="card-names" data-engine-link="ziwei">
+                      <div class="card-title-ko">자미두수</div>
+                      <div class="card-title-hanja">紫微斗數</div>
+                      <div class="card-title-en">Zi Wei Dou Shu</div>
+                    </a>
+                  </div>
+                  <div class="card-bottom">
+                    <span class="card-school" title="중주·삼합·비성사화 통합파 (三合·四化)">중주·삼합·비성사화 통합파 (三合·四化)</span>
+                    <button type="button" class="btn-mono card-cart-btn" data-quick-cart="ziwei" title="프롬프트 번들에 담기/제거">+ 번들 담기</button>
+                  </div>
+                </article>
 
-            <!-- 03. 기문둔갑 평생국 -->
-            <article
-              class="channel-card"
-              data-engine-card="qimen-natal"
-              data-category="NATAL"
-              tabindex="0"
-              role="link"
-              aria-label="기문둔갑 평생국 워크스페이스 열기"
-            >
-              <div>
-                <div class="card-top">
-                  <span class="card-serial">03</span>
-                  <span class="card-category">NATAL</span>
-                </div>
-                <div class="card-names">
-                  <div class="card-title-ko">기문둔갑 평생국</div>
-                  <div class="card-title-hanja">奇門遁甲 終身局</div>
-                  <div class="card-title-en">Qi Men Dun Jia (Natal)</div>
-                </div>
-              </div>
-              <div class="card-bottom">
-                <span class="card-school" title="전통 시가기문 전반 · 평생명반 (拆補/超接)">전통 시가기문 전반 · 평생명반 (拆補/超接)</span>
-                <button
-                  type="button"
-                  class="btn-mono card-cart-btn"
-                  data-quick-cart="qimen-natal"
-                  title="프롬프트 번들에 담기/제거"
-                >+ 번들 담기</button>
-              </div>
-            </article>
+                <!-- NATAL-03-기문둔갑 평생국 -->
+                <article class="channel-card" data-engine-card="qimen-natal" data-category="NATAL">
+                  <div>
+                    <div class="card-top">
+                      <span class="card-serial">NATAL-03</span>
+                      <span class="card-category">NATAL</span>
+                    </div>
+                    <a href="/qimen-natal" class="card-names" data-engine-link="qimen-natal">
+                      <div class="card-title-ko">기문둔갑 평생국</div>
+                      <div class="card-title-hanja">奇門遁甲 終身局</div>
+                      <div class="card-title-en">Qi Men Dun Jia (Natal)</div>
+                    </a>
+                  </div>
+                  <div class="card-bottom">
+                    <span class="card-school" title="전통 시가기문 전반 · 평생명반 (置閏/拆補)">전통 시가기문 전반 · 평생명반 (置閏/拆補)</span>
+                    <button type="button" class="btn-mono card-cart-btn" data-quick-cart="qimen-natal" title="프롬프트 번들에 담기/제거">+ 번들 담기</button>
+                  </div>
+                </article>
 
-            <!-- 04. 기문둔갑 시점국 -->
-            <article
-              class="channel-card"
-              data-engine-card="qimen-horary"
-              data-category="HORARY"
-              tabindex="0"
-              role="link"
-              aria-label="기문둔갑 시점국 워크스페이스 열기"
-            >
-              <div>
-                <div class="card-top">
-                  <span class="card-serial">04</span>
-                  <span class="card-category">HORARY</span>
-                </div>
-                <div class="card-names">
-                  <div class="card-title-ko">기문둔갑 시점국</div>
-                  <div class="card-title-hanja">奇門遁甲 時點局</div>
-                  <div class="card-title-en">Qi Men Dun Jia (Horary)</div>
-                </div>
-              </div>
-              <div class="card-bottom">
-                <span class="card-school" title="전통 시가기문 전반 · 점사시점국 (拆補/超接)">전통 시가기문 전반 · 점사시점국 (拆補/超接)</span>
-                <button
-                  type="button"
-                  class="btn-mono card-cart-btn"
-                  data-quick-cart="qimen-horary"
-                  title="프롬프트 번들에 담기/제거"
-                >+ 번들 담기</button>
-              </div>
-            </article>
+                <!-- NATAL-04-대육임 신수 -->
+                <article class="channel-card" data-engine-card="liuren-natal" data-category="NATAL">
+                  <div>
+                    <div class="card-top">
+                      <span class="card-serial">NATAL-04</span>
+                      <span class="card-category">NATAL</span>
+                    </div>
+                    <a href="/liuren-natal" class="card-names" data-engine-link="liuren-natal">
+                      <div class="card-title-ko">대육임 신수</div>
+                      <div class="card-title-hanja">大六壬 身命局</div>
+                      <div class="card-title-en">Da Liu Ren (Natal)</div>
+                    </a>
+                  </div>
+                  <div class="card-bottom">
+                    <span class="card-school" title="중기 월장가시 · 구종문법 신명국">중기 월장가시 · 구종문법 신명국</span>
+                    <button type="button" class="btn-mono card-cart-btn" data-quick-cart="liuren-natal" title="프롬프트 번들에 담기/제거">+ 번들 담기</button>
+                  </div>
+                </article>
 
-            <!-- 05. 대육임 신수 -->
-            <article
-              class="channel-card"
-              data-engine-card="liuren-natal"
-              data-category="NATAL"
-              tabindex="0"
-              role="link"
-              aria-label="대육임 신수 워크스페이스 열기"
-            >
-              <div>
-                <div class="card-top">
-                  <span class="card-serial">05</span>
-                  <span class="card-category">NATAL</span>
-                </div>
-                <div class="card-names">
-                  <div class="card-title-ko">대육임 신수</div>
-                  <div class="card-title-hanja">大六壬 身命局</div>
-                  <div class="card-title-en">Da Liu Ren (Natal)</div>
-                </div>
-              </div>
-              <div class="card-bottom">
-                <span class="card-school" title="중기 월장가시 · 구종문법 신명국">중기 월장가시 · 구종문법 신명국</span>
-                <button
-                  type="button"
-                  class="btn-mono card-cart-btn"
-                  data-quick-cart="liuren-natal"
-                  title="프롬프트 번들에 담기/제거"
-                >+ 번들 담기</button>
-              </div>
-            </article>
+                <!-- NATAL-05-하락이수 -->
+                <article class="channel-card" data-engine-card="heluo" data-category="NATAL">
+                  <div>
+                    <div class="card-top">
+                      <span class="card-serial">NATAL-05</span>
+                      <span class="card-category">NATAL</span>
+                    </div>
+                    <a href="/heluo" class="card-names" data-engine-link="heluo">
+                      <div class="card-title-ko">하락이수</div>
+                      <div class="card-title-hanja">河洛理數</div>
+                      <div class="card-title-en">He Luo Li Shu</div>
+                    </a>
+                  </div>
+                  <div class="card-bottom">
+                    <span class="card-school" title="진단·소강절 하도낙서 · 선후천 원당대운">진단·소강절 하도낙서 · 선후천 원당대운</span>
+                    <button type="button" class="btn-mono card-cart-btn" data-quick-cart="heluo" title="프롬프트 번들에 담기/제거">+ 번들 담기</button>
+                  </div>
+                </article>
 
-            <!-- 06. 대육임 점사국 -->
-            <article
-              class="channel-card"
-              data-engine-card="liuren-horary"
-              data-category="HORARY"
-              tabindex="0"
-              role="link"
-              aria-label="대육임 점사국 워크스페이스 열기"
-            >
-              <div>
-                <div class="card-top">
-                  <span class="card-serial">06</span>
-                  <span class="card-category">HORARY</span>
-                </div>
-                <div class="card-names">
-                  <div class="card-title-ko">대육임 점사국</div>
-                  <div class="card-title-hanja">大六壬 占事局</div>
-                  <div class="card-title-en">Da Liu Ren (Horary)</div>
-                </div>
-              </div>
-              <div class="card-bottom">
-                <span class="card-school" title="중기 월장가시 · 구종문법 사과삼전">중기 월장가시 · 구종문법 사과삼전</span>
-                <button
-                  type="button"
-                  class="btn-mono card-cart-btn"
-                  data-quick-cart="liuren-horary"
-                  title="프롬프트 번들에 담기/제거"
-                >+ 번들 담기</button>
-              </div>
-            </article>
+                <!-- NATAL-06-숙요점성술 -->
+                <article class="channel-card" data-engine-card="sukuyo" data-category="NATAL">
+                  <div>
+                    <div class="card-top">
+                      <span class="card-serial">NATAL-06</span>
+                      <span class="card-category">NATAL</span>
+                    </div>
+                    <a href="/sukuyo" class="card-names" data-engine-link="sukuyo">
+                      <div class="card-title-ko">숙요점성술</div>
+                      <div class="card-title-hanja">宿曜占星術</div>
+                      <div class="card-title-en">Sukuyo 27 Lunar Mansions</div>
+                    </a>
+                  </div>
+                  <div class="card-bottom">
+                    <span class="card-school" title="밀교 숙요경 · 이십칠숙 삼구비법 (三九秘法)">밀교 숙요경 · 이십칠숙 삼구비법 (三九秘法)</span>
+                    <button type="button" class="btn-mono card-cart-btn" data-quick-cart="sukuyo" title="프롬프트 번들에 담기/제거">+ 번들 담기</button>
+                  </div>
+                </article>
 
-            <!-- 07. 태을신수 -->
-            <article
-              class="channel-card"
-              data-engine-card="taiyi"
-              data-category="HORARY"
-              tabindex="0"
-              role="link"
-              aria-label="태을신수 워크스페이스 열기"
-            >
-              <div>
-                <div class="card-top">
-                  <span class="card-serial">07</span>
-                  <span class="card-category">HORARY</span>
-                </div>
-                <div class="card-names">
-                  <div class="card-title-ko">태을신수</div>
-                  <div class="card-title-hanja">太乙神數</div>
-                  <div class="card-title-en">Tai Yi Shen Shu</div>
-                </div>
-              </div>
-              <div class="card-bottom">
-                <span class="card-school" title="태을통종보감 · 음양72국 십육신 오원삼산">태을통종보감 · 음양72국 십육신 오원삼산</span>
-                <button
-                  type="button"
-                  class="btn-mono card-cart-btn"
-                  data-quick-cart="taiyi"
-                  title="프롬프트 번들에 담기/제거"
-                >+ 번들 담기</button>
-              </div>
-            </article>
+                <!-- NATAL-07-구성기학 -->
+                <article class="channel-card" data-engine-card="kyusei" data-category="NATAL">
+                  <div>
+                    <div class="card-top">
+                      <span class="card-serial">NATAL-07</span>
+                      <span class="card-category">NATAL</span>
+                    </div>
+                    <a href="/kyusei" class="card-names" data-engine-link="kyusei">
+                      <div class="card-title-ko">구성기학</div>
+                      <div class="card-title-hanja">九星氣學</div>
+                      <div class="card-title-en">Nine Star Ki (Lo Shu)</div>
+                    </a>
+                  </div>
+                  <div class="card-bottom">
+                    <span class="card-school" title="낙서 구궁 · 정밀 절기 연월일시반">낙서 구궁 · 정밀 절기 연월일시반</span>
+                    <button type="button" class="btn-mono card-cart-btn" data-quick-cart="kyusei" title="프롬프트 번들에 담기/제거">+ 번들 담기</button>
+                  </div>
+                </article>
 
-            <!-- 08. 육효 문왕괘 -->
-            <article
-              class="channel-card"
-              data-engine-card="liuyao"
-              data-category="DIVINATION"
-              tabindex="0"
-              role="link"
-              aria-label="육효 문왕괘 워크스페이스 열기"
-            >
-              <div>
-                <div class="card-top">
-                  <span class="card-serial">08</span>
-                  <span class="card-category">DIVINATION</span>
-                </div>
-                <div class="card-names">
-                  <div class="card-title-ko">육효 문왕괘</div>
-                  <div class="card-title-hanja">六爻文王卦</div>
-                  <div class="card-title-en">Liu Yao (Wen Wang Gua)</div>
-                </div>
-              </div>
-              <div class="card-bottom">
-                <span class="card-school" title="경방 팔궁납갑 · 육친·세응·육신">경방 팔궁납갑 · 육친·세응·육신</span>
-                <button
-                  type="button"
-                  class="btn-mono card-cart-btn"
-                  data-quick-cart="liuyao"
-                  title="프롬프트 번들에 담기/제거"
-                >+ 번들 담기</button>
-              </div>
-            </article>
+                <!-- NATAL-08-서양 네이탈 점성술 -->
+                <article class="channel-card" data-engine-card="west-natal" data-category="NATAL">
+                  <div>
+                    <div class="card-top">
+                      <span class="card-serial">NATAL-08</span>
+                      <span class="card-category">NATAL</span>
+                    </div>
+                    <a href="/west-natal" class="card-names" data-engine-link="west-natal">
+                      <div class="card-title-ko">서양 네이탈 점성술</div>
+                      <div class="card-title-hanja">西洋占星術</div>
+                      <div class="card-title-en">Western Natal Astrology</div>
+                    </a>
+                  </div>
+                  <div class="card-bottom">
+                    <span class="card-school" title="Tropical · Placidus · Classical Dignities">Tropical · Placidus · Classical Dignities</span>
+                    <button type="button" class="btn-mono card-cart-btn" data-quick-cart="west-natal" title="프롬프트 번들에 담기/제거">+ 번들 담기</button>
+                  </div>
+                </article>
 
-            <!-- 09. 매화역수 -->
-            <article
-              class="channel-card"
-              data-engine-card="meihua"
-              data-category="DIVINATION"
-              tabindex="0"
-              role="link"
-              aria-label="매화역수 워크스페이스 열기"
-            >
-              <div>
-                <div class="card-top">
-                  <span class="card-serial">09</span>
-                  <span class="card-category">DIVINATION</span>
-                </div>
-                <div class="card-names">
-                  <div class="card-title-ko">매화역수</div>
-                  <div class="card-title-hanja">梅花易數</div>
-                  <div class="card-title-en">Plum Blossom Numerology</div>
-                </div>
-              </div>
-              <div class="card-bottom">
-                <span class="card-school" title="소강절 선천역 · 체용·호괘·변괘">소강절 선천역 · 체용·호괘·변괘</span>
-                <button
-                  type="button"
-                  class="btn-mono card-cart-btn"
-                  data-quick-cart="meihua"
-                  title="프롬프트 번들에 담기/제거"
-                >+ 번들 담기</button>
-              </div>
-            </article>
+                <!-- NATAL-09-서양 트랜짓 점성술 -->
+                <article class="channel-card" data-engine-card="west-transit" data-category="NATAL">
+                  <div>
+                    <div class="card-top">
+                      <span class="card-serial">NATAL-09</span>
+                      <span class="card-category">NATAL</span>
+                    </div>
+                    <a href="/west-transit" class="card-names" data-engine-link="west-transit">
+                      <div class="card-title-ko">서양 트랜짓 점성술</div>
+                      <div class="card-title-hanja">西洋運勢占星</div>
+                      <div class="card-title-en">Western Transits to Natal</div>
+                    </a>
+                  </div>
+                  <div class="card-bottom">
+                    <span class="card-school" title="Tropical · Placidus · Cross-Aspects (≤3°)">Tropical · Placidus · Cross-Aspects (≤3°)</span>
+                    <button type="button" class="btn-mono card-cart-btn" data-quick-cart="west-transit" title="프롬프트 번들에 담기/제거">+ 번들 담기</button>
+                  </div>
+                </article>
 
-            <!-- 10. 하락이수 -->
-            <article
-              class="channel-card"
-              data-engine-card="heluo"
-              data-category="NATAL"
-              tabindex="0"
-              role="link"
-              aria-label="하락이수 워크스페이스 열기"
-            >
-              <div>
-                <div class="card-top">
-                  <span class="card-serial">10</span>
-                  <span class="card-category">NATAL</span>
-                </div>
-                <div class="card-names">
-                  <div class="card-title-ko">하락이수</div>
-                  <div class="card-title-hanja">河洛理數</div>
-                  <div class="card-title-en">He Luo Li Shu</div>
-                </div>
+                <!-- NATAL-10-인도 베딕 네이탈 -->
+                <article class="channel-card" data-engine-card="vedic-natal" data-category="NATAL">
+                  <div>
+                    <div class="card-top">
+                      <span class="card-serial">NATAL-10</span>
+                      <span class="card-category">NATAL</span>
+                    </div>
+                    <a href="/vedic-natal" class="card-names" data-engine-link="vedic-natal">
+                      <div class="card-title-ko">인도 베딕 네이탈</div>
+                      <div class="card-title-hanja">印度占星 命盤</div>
+                      <div class="card-title-en">Vedic Jyotish Natal (D1/D9/Dasha)</div>
+                    </a>
+                  </div>
+                  <div class="card-bottom">
+                    <span class="card-school" title="Lahiri Sidereal · Whole Sign · Parashara/Jaimini">Lahiri Sidereal · Whole Sign · Parashara/Jaimini</span>
+                    <button type="button" class="btn-mono card-cart-btn" data-quick-cart="vedic-natal" title="프롬프트 번들에 담기/제거">+ 번들 담기</button>
+                  </div>
+                </article>
               </div>
-              <div class="card-bottom">
-                <span class="card-school" title="진단·소강절 하도낙서 · 선후천 원당대운">진단·소강절 하도낙서 · 선후천 원당대운</span>
-                <button
-                  type="button"
-                  class="btn-mono card-cart-btn"
-                  data-quick-cart="heluo"
-                  title="프롬프트 번들에 담기/제거"
-                >+ 번들 담기</button>
-              </div>
-            </article>
+            </section>
 
-            <!-- 11. 숙요점성술 -->
-            <article
-              class="channel-card"
-              data-engine-card="sukuyo"
-              data-category="NATAL"
-              tabindex="0"
-              role="link"
-              aria-label="숙요점성술 워크스페이스 열기"
-            >
-              <div>
-                <div class="card-top">
-                  <span class="card-serial">11</span>
-                  <span class="card-category">NATAL</span>
+            <!-- ==================== CATEGORY 2: HORARY (5) ==================== -->
+            <section class="directory-category-section" data-category-section="HORARY">
+              <div class="directory-category-header">
+                <div class="directory-category-title-wrap">
+                  <h2 class="directory-category-title">HORARY</h2>
+                  <span class="directory-category-sub">점사 시점국 · 사건 성패 천문 복점</span>
                 </div>
-                <div class="card-names">
-                  <div class="card-title-ko">숙요점성술</div>
-                  <div class="card-title-hanja">宿曜占星術</div>
-                  <div class="card-title-en">Sukuyo 27 Lunar Mansions</div>
-                </div>
+                <span class="directory-category-count">5 SYSTEMS</span>
               </div>
-              <div class="card-bottom">
-                <span class="card-school" title="밀교 숙요경 · 이십칠숙 삼구비법 (三九秘法)">밀교 숙요경 · 이십칠숙 삼구비법 (三九秘法)</span>
-                <button
-                  type="button"
-                  class="btn-mono card-cart-btn"
-                  data-quick-cart="sukuyo"
-                  title="프롬프트 번들에 담기/제거"
-                >+ 번들 담기</button>
-              </div>
-            </article>
+              <div class="directory-grid">
+                <!-- HORARY-01-기문둔갑 시점국 -->
+                <article class="channel-card" data-engine-card="qimen-horary" data-category="HORARY">
+                  <div>
+                    <div class="card-top">
+                      <span class="card-serial">HORARY-01</span>
+                      <span class="card-category">HORARY</span>
+                    </div>
+                    <a href="/qimen-horary" class="card-names" data-engine-link="qimen-horary">
+                      <div class="card-title-ko">기문둔갑 시점국</div>
+                      <div class="card-title-hanja">奇門遁甲 時點局</div>
+                      <div class="card-title-en">Qi Men Dun Jia (Horary)</div>
+                    </a>
+                  </div>
+                  <div class="card-bottom">
+                    <span class="card-school" title="전통 시가기문 전반 · 점사시점국 (置閏/拆補)">전통 시가기문 전반 · 점사시점국 (置閏/拆補)</span>
+                    <button type="button" class="btn-mono card-cart-btn" data-quick-cart="qimen-horary" title="프롬프트 번들에 담기/제거">+ 번들 담기</button>
+                  </div>
+                </article>
 
-            <!-- 12. 구성기학 -->
-            <article
-              class="channel-card"
-              data-engine-card="kyusei"
-              data-category="NATAL"
-              tabindex="0"
-              role="link"
-              aria-label="구성기학 워크스페이스 열기"
-            >
-              <div>
-                <div class="card-top">
-                  <span class="card-serial">12</span>
-                  <span class="card-category">NATAL</span>
-                </div>
-                <div class="card-names">
-                  <div class="card-title-ko">구성기학</div>
-                  <div class="card-title-hanja">九星氣學</div>
-                  <div class="card-title-en">Nine Star Ki (Lo Shu)</div>
-                </div>
-              </div>
-              <div class="card-bottom">
-                <span class="card-school" title="낙서 구궁 · 정밀 절기 연월일시반">낙서 구궁 · 정밀 절기 연월일시반</span>
-                <button
-                  type="button"
-                  class="btn-mono card-cart-btn"
-                  data-quick-cart="kyusei"
-                  title="프롬프트 번들에 담기/제거"
-                >+ 번들 담기</button>
-              </div>
-            </article>
+                <!-- HORARY-02-대육임 점사국 -->
+                <article class="channel-card" data-engine-card="liuren-horary" data-category="HORARY">
+                  <div>
+                    <div class="card-top">
+                      <span class="card-serial">HORARY-02</span>
+                      <span class="card-category">HORARY</span>
+                    </div>
+                    <a href="/liuren-horary" class="card-names" data-engine-link="liuren-horary">
+                      <div class="card-title-ko">대육임 점사국</div>
+                      <div class="card-title-hanja">大六壬 占事局</div>
+                      <div class="card-title-en">Da Liu Ren (Horary)</div>
+                    </a>
+                  </div>
+                  <div class="card-bottom">
+                    <span class="card-school" title="중기 월장가시 · 구종문법 사과삼전">중기 월장가시 · 구종문법 사과삼전</span>
+                    <button type="button" class="btn-mono card-cart-btn" data-quick-cart="liuren-horary" title="프롬프트 번들에 담기/제거">+ 번들 담기</button>
+                  </div>
+                </article>
 
-            <!-- 13. 서양 네이탈 점성술 -->
-            <article
-              class="channel-card"
-              data-engine-card="west-natal"
-              data-category="NATAL"
-              tabindex="0"
-              role="link"
-              aria-label="서양 네이탈 점성술 워크스페이스 열기"
-            >
-              <div>
-                <div class="card-top">
-                  <span class="card-serial">13</span>
-                  <span class="card-category">NATAL</span>
-                </div>
-                <div class="card-names">
-                  <div class="card-title-ko">서양 네이탈 점성술</div>
-                  <div class="card-title-hanja">西洋占星術</div>
-                  <div class="card-title-en">Western Natal Astrology</div>
-                </div>
-              </div>
-              <div class="card-bottom">
-                <span class="card-school" title="Tropical · Placidus · Classical Dignities">Tropical · Placidus · Classical Dignities</span>
-                <button
-                  type="button"
-                  class="btn-mono card-cart-btn"
-                  data-quick-cart="west-natal"
-                  title="프롬프트 번들에 담기/제거"
-                >+ 번들 담기</button>
-              </div>
-            </article>
+                <!-- HORARY-03-태을신수 -->
+                <article class="channel-card" data-engine-card="taiyi" data-category="HORARY">
+                  <div>
+                    <div class="card-top">
+                      <span class="card-serial">HORARY-03</span>
+                      <span class="card-category">HORARY</span>
+                    </div>
+                    <a href="/taiyi" class="card-names" data-engine-link="taiyi">
+                      <div class="card-title-ko">태을신수</div>
+                      <div class="card-title-hanja">太乙神數</div>
+                      <div class="card-title-en">Tai Yi Shen Shu</div>
+                    </a>
+                  </div>
+                  <div class="card-bottom">
+                    <span class="card-school" title="태을통종보감 · 음양72국 십육신 오원삼산">태을통종보감 · 음양72국 십육신 오원삼산</span>
+                    <button type="button" class="btn-mono card-cart-btn" data-quick-cart="taiyi" title="프롬프트 번들에 담기/제거">+ 번들 담기</button>
+                  </div>
+                </article>
 
-            <!-- 14. 서양 트랜짓 점성술 -->
-            <article
-              class="channel-card"
-              data-engine-card="west-transit"
-              data-category="NATAL"
-              tabindex="0"
-              role="link"
-              aria-label="서양 트랜짓 점성술 워크스페이스 열기"
-            >
-              <div>
-                <div class="card-top">
-                  <span class="card-serial">14</span>
-                  <span class="card-category">NATAL</span>
-                </div>
-                <div class="card-names">
-                  <div class="card-title-ko">서양 트랜짓 점성술</div>
-                  <div class="card-title-hanja">西洋運勢占星</div>
-                  <div class="card-title-en">Western Transits to Natal</div>
-                </div>
-              </div>
-              <div class="card-bottom">
-                <span class="card-school" title="Tropical · Placidus · Cross-Aspects (≤3°)">Tropical · Placidus · Cross-Aspects (≤3°)</span>
-                <button
-                  type="button"
-                  class="btn-mono card-cart-btn"
-                  data-quick-cart="west-transit"
-                  title="프롬프트 번들에 담기/제거"
-                >+ 번들 담기</button>
-              </div>
-            </article>
+                <!-- HORARY-04-서양 고전 호라리 -->
+                <article class="channel-card" data-engine-card="west-horary" data-category="HORARY">
+                  <div>
+                    <div class="card-top">
+                      <span class="card-serial">HORARY-04</span>
+                      <span class="card-category">HORARY</span>
+                    </div>
+                    <a href="/west-horary" class="card-names" data-engine-link="west-horary">
+                      <div class="card-title-ko">서양 고전 호라리</div>
+                      <div class="card-title-hanja">卜占占星術</div>
+                      <div class="card-title-en">Classical Horary Astrology</div>
+                    </a>
+                  </div>
+                  <div class="card-bottom">
+                    <span class="card-school" title="Tropical · Regiomontanus · William Lilly">Tropical · Regiomontanus · William Lilly</span>
+                    <button type="button" class="btn-mono card-cart-btn" data-quick-cart="west-horary" title="프롬프트 번들에 담기/제거">+ 번들 담기</button>
+                  </div>
+                </article>
 
-            <!-- 15. 서양 고전 호라리 -->
-            <article
-              class="channel-card"
-              data-engine-card="west-horary"
-              data-category="HORARY"
-              tabindex="0"
-              role="link"
-              aria-label="서양 고전 호라리 워크스페이스 열기"
-            >
-              <div>
-                <div class="card-top">
-                  <span class="card-serial">15</span>
-                  <span class="card-category">HORARY</span>
-                </div>
-                <div class="card-names">
-                  <div class="card-title-ko">서양 고전 호라리</div>
-                  <div class="card-title-hanja">卜占占星術</div>
-                  <div class="card-title-en">Classical Horary Astrology</div>
-                </div>
+                <!-- HORARY-05-인도 베딕 프라슈나 -->
+                <article class="channel-card" data-engine-card="vedic-prashna" data-category="HORARY">
+                  <div>
+                    <div class="card-top">
+                      <span class="card-serial">HORARY-05</span>
+                      <span class="card-category">HORARY</span>
+                    </div>
+                    <a href="/vedic-prashna" class="card-names" data-engine-link="vedic-prashna">
+                      <div class="card-title-ko">인도 베딕 프라슈나</div>
+                      <div class="card-title-hanja">印度占星 卜占</div>
+                      <div class="card-title-en">Vedic Prashna Horary</div>
+                    </a>
+                  </div>
+                  <div class="card-bottom">
+                    <span class="card-school" title="Lahiri Sidereal · Prashna &amp; Tajika Aspects">Lahiri Sidereal · Prashna &amp; Tajika Aspects</span>
+                    <button type="button" class="btn-mono card-cart-btn" data-quick-cart="vedic-prashna" title="프롬프트 번들에 담기/제거">+ 번들 담기</button>
+                  </div>
+                </article>
               </div>
-              <div class="card-bottom">
-                <span class="card-school" title="Tropical · Regiomontanus · William Lilly">Tropical · Regiomontanus · William Lilly</span>
-                <button
-                  type="button"
-                  class="btn-mono card-cart-btn"
-                  data-quick-cart="west-horary"
-                  title="프롬프트 번들에 담기/제거"
-                >+ 번들 담기</button>
-              </div>
-            </article>
+            </section>
 
-            <!-- 16. 인도 베딕 네이탈 -->
-            <article
-              class="channel-card"
-              data-engine-card="vedic-natal"
-              data-category="NATAL"
-              tabindex="0"
-              role="link"
-              aria-label="인도 베딕 네이탈 워크스페이스 열기"
-            >
-              <div>
-                <div class="card-top">
-                  <span class="card-serial">16</span>
-                  <span class="card-category">NATAL</span>
+            <!-- ==================== CATEGORY 3: ORACLE (EASTERN) (3) ==================== -->
+            <section class="directory-category-section" data-category-section="ORACLE (EASTERN)">
+              <div class="directory-category-header">
+                <div class="directory-category-title-wrap">
+                  <h2 class="directory-category-title">ORACLE (EASTERN)</h2>
+                  <span class="directory-category-sub">동양 정통 시초·삼전·상수 역학 오라클</span>
                 </div>
-                <div class="card-names">
-                  <div class="card-title-ko">인도 베딕 네이탈</div>
-                  <div class="card-title-hanja">印度占星 命盤</div>
-                  <div class="card-title-en">Vedic Jyotish Natal (D1/D9/Dasha)</div>
-                </div>
+                <span class="directory-category-count">3 SYSTEMS</span>
               </div>
-              <div class="card-bottom">
-                <span class="card-school" title="Lahiri Sidereal · Whole Sign · Parashara/Jaimini">Lahiri Sidereal · Whole Sign · Parashara/Jaimini</span>
-                <button
-                  type="button"
-                  class="btn-mono card-cart-btn"
-                  data-quick-cart="vedic-natal"
-                  title="프롬프트 번들에 담기/제거"
-                >+ 번들 담기</button>
-              </div>
-            </article>
+              <div class="directory-grid">
+                <!-- ORACLE-EASTERN-01-주역 대연설시 -->
+                <article class="channel-card" data-engine-card="iching" data-category="ORACLE (EASTERN)">
+                  <div>
+                    <div class="card-top">
+                      <span class="card-serial">ORACLE-EASTERN-01</span>
+                      <span class="card-category">ORACLE (EASTERN)</span>
+                    </div>
+                    <a href="/iching" class="card-names" data-engine-link="iching">
+                      <div class="card-title-ko">주역 대연설시</div>
+                      <div class="card-title-hanja">周易 大衍揲蓍</div>
+                      <div class="card-title-en">I Ching 50-Stalk Sortilege</div>
+                    </a>
+                  </div>
+                  <div class="card-bottom">
+                    <span class="card-school" title="주자 주역본의 · 50시초 18변 · 본지호착종">주자 주역본의 · 50시초 18변 · 본지호착종</span>
+                    <button type="button" class="btn-mono card-cart-btn" data-quick-cart="iching" title="프롬프트 번들에 담기/제거">+ 번들 담기</button>
+                  </div>
+                </article>
 
-            <!-- 17. 인도 베딕 프라슈나 -->
-            <article
-              class="channel-card"
-              data-engine-card="vedic-prashna"
-              data-category="HORARY"
-              tabindex="0"
-              role="link"
-              aria-label="인도 베딕 프라슈나 워크스페이스 열기"
-            >
-              <div>
-                <div class="card-top">
-                  <span class="card-serial">17</span>
-                  <span class="card-category">HORARY</span>
-                </div>
-                <div class="card-names">
-                  <div class="card-title-ko">인도 베딕 프라슈나</div>
-                  <div class="card-title-hanja">印度占星 卜占</div>
-                  <div class="card-title-en">Vedic Prashna Horary</div>
-                </div>
+                <!-- ORACLE-EASTERN-02-육효 문왕괘 -->
+                <article class="channel-card" data-engine-card="liuyao" data-category="ORACLE (EASTERN)">
+                  <div>
+                    <div class="card-top">
+                      <span class="card-serial">ORACLE-EASTERN-02</span>
+                      <span class="card-category">ORACLE (EASTERN)</span>
+                    </div>
+                    <a href="/liuyao" class="card-names" data-engine-link="liuyao">
+                      <div class="card-title-ko">육효 문왕괘</div>
+                      <div class="card-title-hanja">六爻文王卦</div>
+                      <div class="card-title-en">Liu Yao (Wen Wang Gua)</div>
+                    </a>
+                  </div>
+                  <div class="card-bottom">
+                    <span class="card-school" title="경방 팔궁납갑 · 3D 삼전투척 · 육친·세응·육신">경방 팔궁납갑 · 3D 삼전투척 · 육친·세응·육신</span>
+                    <button type="button" class="btn-mono card-cart-btn" data-quick-cart="liuyao" title="프롬프트 번들에 담기/제거">+ 번들 담기</button>
+                  </div>
+                </article>
+
+                <!-- ORACLE-EASTERN-03-매화역수 -->
+                <article class="channel-card" data-engine-card="meihua" data-category="ORACLE (EASTERN)">
+                  <div>
+                    <div class="card-top">
+                      <span class="card-serial">ORACLE-EASTERN-03</span>
+                      <span class="card-category">ORACLE (EASTERN)</span>
+                    </div>
+                    <a href="/meihua" class="card-names" data-engine-link="meihua">
+                      <div class="card-title-ko">매화역수</div>
+                      <div class="card-title-hanja">梅花易數</div>
+                      <div class="card-title-en">Plum Blossom Numerology</div>
+                    </a>
+                  </div>
+                  <div class="card-bottom">
+                    <span class="card-school" title="소강절 선천역 · 시간/난수/수리 · 체용·호변괘">소강절 선천역 · 시간/난수/수리 · 체용·호변괘</span>
+                    <button type="button" class="btn-mono card-cart-btn" data-quick-cart="meihua" title="프롬프트 번들에 담기/제거">+ 번들 담기</button>
+                  </div>
+                </article>
               </div>
-              <div class="card-bottom">
-                <span class="card-school" title="Lahiri Sidereal · Prashna &amp; Tajika Aspects">Lahiri Sidereal · Prashna &amp; Tajika Aspects</span>
-                <button
-                  type="button"
-                  class="btn-mono card-cart-btn"
-                  data-quick-cart="vedic-prashna"
-                  title="프롬프트 번들에 담기/제거"
-                >+ 번들 담기</button>
+            </section>
+
+            <!-- ==================== CATEGORY 4: ORACLE (WESTERN) (8) ==================== -->
+            <section class="directory-category-section" data-category-section="ORACLE (WESTERN)">
+              <div class="directory-category-header">
+                <div class="directory-category-title-wrap">
+                  <h2 class="directory-category-title">ORACLE (WESTERN)</h2>
+                  <span class="directory-category-sub">서양 정통 타로·룬·카토만시·지오맨시·주사위 오라클</span>
+                </div>
+                <span class="directory-category-count">8 SYSTEMS</span>
               </div>
-            </article>
+              <div class="directory-grid">
+                <!-- ORACLE-WESTERN-01-웨이트 타로 -->
+                <article class="channel-card" data-engine-card="tarot" data-category="ORACLE (WESTERN)">
+                  <div>
+                    <div class="card-top">
+                      <span class="card-serial">ORACLE-WESTERN-01</span>
+                      <span class="card-category">ORACLE (WESTERN)</span>
+                    </div>
+                    <a href="/tarot" class="card-names" data-engine-link="tarot">
+                      <div class="card-title-ko">웨이트 타로</div>
+                      <div class="card-title-hanja">78 Cards RWS</div>
+                      <div class="card-title-en">Rider-Waite-Smith Tarot</div>
+                    </a>
+                  </div>
+                  <div class="card-bottom">
+                    <span class="card-school" title="황금새벽회 78장 데칸 · 1909 RWS 원화 · 원소품위">황금새벽회 78장 데칸 · 1909 RWS 원화 · 원소품위</span>
+                    <button type="button" class="btn-mono card-cart-btn" data-quick-cart="tarot" title="프롬프트 번들에 담기/제거">+ 번들 담기</button>
+                  </div>
+                </article>
+
+                <!-- ORACLE-WESTERN-02-엘더 푸타크 룬 -->
+                <article class="channel-card" data-engine-card="runes" data-category="ORACLE (WESTERN)">
+                  <div>
+                    <div class="card-top">
+                      <span class="card-serial">ORACLE-WESTERN-02</span>
+                      <span class="card-category">ORACLE (WESTERN)</span>
+                    </div>
+                    <a href="/runes" class="card-names" data-engine-link="runes">
+                      <div class="card-title-ko">엘더 푸타크 룬</div>
+                      <div class="card-title-hanja">Elder Futhark</div>
+                      <div class="card-title-en">Elder Futhark Runes</div>
+                    </a>
+                  </div>
+                  <div class="card-bottom">
+                    <span class="card-school" title="고대 게르만 24+1룬 · 3에트 · 대칭/비대칭 기하학">고대 게르만 24+1룬 · 3에트 · 대칭/비대칭 기하학</span>
+                    <button type="button" class="btn-mono card-cart-btn" data-quick-cart="runes" title="프롬프트 번들에 담기/제거">+ 번들 담기</button>
+                  </div>
+                </article>
+
+                <!-- ORACLE-WESTERN-03-점성술 주사위 -->
+                <article class="channel-card" data-engine-card="astrodice" data-category="ORACLE (WESTERN)">
+                  <div>
+                    <div class="card-top">
+                      <span class="card-serial">ORACLE-WESTERN-03</span>
+                      <span class="card-category">ORACLE (WESTERN)</span>
+                    </div>
+                    <a href="/astrodice" class="card-names" data-engine-link="astrodice">
+                      <div class="card-title-ko">점성술 주사위</div>
+                      <div class="card-title-hanja">12×12×12 Dice</div>
+                      <div class="card-title-en">Astrodice</div>
+                    </a>
+                  </div>
+                  <div class="card-bottom">
+                    <span class="card-school" title="정십이면체 3종 · 행성·별자리·하우스 필수품위">정십이면체 3종 · 행성·별자리·하우스 필수품위</span>
+                    <button type="button" class="btn-mono card-cart-btn" data-quick-cart="astrodice" title="프롬프트 번들에 담기/제거">+ 번들 담기</button>
+                  </div>
+                </article>
+
+                <!-- ORACLE-WESTERN-04-레노먼드 -->
+                <article class="channel-card" data-engine-card="lenormand" data-category="ORACLE (WESTERN)">
+                  <div>
+                    <div class="card-top">
+                      <span class="card-serial">ORACLE-WESTERN-04</span>
+                      <span class="card-category">ORACLE (WESTERN)</span>
+                    </div>
+                    <a href="/lenormand" class="card-names" data-engine-link="lenormand">
+                      <div class="card-title-ko">레노먼드</div>
+                      <div class="card-title-hanja">36 Petit Lenormand</div>
+                      <div class="card-title-en">Petit Lenormand</div>
+                    </a>
+                  </div>
+                  <div class="card-bottom">
+                    <span class="card-school" title="프티 레노먼드 36하우스 · 그랑 태블로 · 나이트/미러링">프티 레노먼드 36하우스 · 그랑 태블로 · 나이트/미러링</span>
+                    <button type="button" class="btn-mono card-cart-btn" data-quick-cart="lenormand" title="프롬프트 번들에 담기/제거">+ 번들 담기</button>
+                  </div>
+                </article>
+
+                <!-- ORACLE-WESTERN-05-중세 지오맨시 -->
+                <article class="channel-card" data-engine-card="geomancy" data-category="ORACLE (WESTERN)">
+                  <div>
+                    <div class="card-top">
+                      <span class="card-serial">ORACLE-WESTERN-05</span>
+                      <span class="card-category">ORACLE (WESTERN)</span>
+                    </div>
+                    <a href="/geomancy" class="card-names" data-engine-link="geomancy">
+                      <div class="card-title-ko">중세 지오맨시</div>
+                      <div class="card-title-hanja">16 Geomantic Figures</div>
+                      <div class="card-title-en">Medieval Geomancy</div>
+                    </a>
+                  </div>
+                  <div class="card-bottom">
+                    <span class="card-school" title="아그리파·윌리엄 릴리 · 15칸 방패차트 · 12하우스">아그리파·윌리엄 릴리 · 15칸 방패차트 · 12하우스</span>
+                    <button type="button" class="btn-mono card-cart-btn" data-quick-cart="geomancy" title="프롬프트 번들에 담기/제거">+ 번들 담기</button>
+                  </div>
+                </article>
+
+                <!-- ORACLE-WESTERN-06-킵퍼 카드 -->
+                <article class="channel-card" data-engine-card="kipper" data-category="ORACLE (WESTERN)">
+                  <div>
+                    <div class="card-top">
+                      <span class="card-serial">ORACLE-WESTERN-06</span>
+                      <span class="card-category">ORACLE (WESTERN)</span>
+                    </div>
+                    <a href="/kipper" class="card-names" data-engine-link="kipper">
+                      <div class="card-title-ko">킵퍼 카드</div>
+                      <div class="card-title-hanja">36 Bavarian Kipper</div>
+                      <div class="card-title-en">Kipper Cards</div>
+                    </a>
+                  </div>
+                  <div class="card-bottom">
+                    <span class="card-school" title="19세기 바이에른 36장 · 시선 벡터 · 정지카드·거리법">19세기 바이에른 36장 · 시선 벡터 · 정지카드·거리법</span>
+                    <button type="button" class="btn-mono card-cart-btn" data-quick-cart="kipper" title="프롬프트 번들에 담기/제거">+ 번들 담기</button>
+                  </div>
+                </article>
+
+                <!-- ORACLE-WESTERN-07-플레잉 카드 -->
+                <article class="channel-card" data-engine-card="playing-cards" data-category="ORACLE (WESTERN)">
+                  <div>
+                    <div class="card-top">
+                      <span class="card-serial">ORACLE-WESTERN-07</span>
+                      <span class="card-category">ORACLE (WESTERN)</span>
+                    </div>
+                    <a href="/playing-cards" class="card-names" data-engine-link="playing-cards">
+                      <div class="card-title-ko">플레잉 카드</div>
+                      <div class="card-title-hanja">52+2 Cartomancy</div>
+                      <div class="card-title-en">Playing Cards Cartomancy</div>
+                    </a>
+                  </div>
+                  <div class="card-bottom">
+                    <span class="card-school" title="앵글로-프렌치 54장 카토만시 · 포커 조합 · 외안 시선">앵글로-프렌치 54장 카토만시 · 포커 조합 · 외안 시선</span>
+                    <button type="button" class="btn-mono card-cart-btn" data-quick-cart="playing-cards" title="프롬프트 번들에 담기/제거">+ 번들 담기</button>
+                  </div>
+                </article>
+
+                <!-- ORACLE-WESTERN-08-아스트라갈로만시 -->
+                <article class="channel-card" data-engine-card="astragaloi" data-category="ORACLE (WESTERN)">
+                  <div>
+                    <div class="card-top">
+                      <span class="card-serial">ORACLE-WESTERN-08</span>
+                      <span class="card-category">ORACLE (WESTERN)</span>
+                    </div>
+                    <a href="/astragaloi" class="card-names" data-engine-link="astragaloi">
+                      <div class="card-title-ko">아스트라갈로만시</div>
+                      <div class="card-title-hanja">5 Knucklebones</div>
+                      <div class="card-title-en">Astragalomancy</div>
+                    </a>
+                  </div>
+                  <div class="card-bottom">
+                    <span class="card-school" title="고대 그리스 소아시아 비문 · 양 복사뼈 5개 · 56신탁">고대 그리스 소아시아 비문 · 양 복사뼈 5개 · 56신탁</span>
+                    <button type="button" class="btn-mono card-cart-btn" data-quick-cart="astragaloi" title="프롬프트 번들에 담기/제거">+ 번들 담기</button>
+                  </div>
+                </article>
+              </div>
+            </section>
           </div>
         </section>
 
-        <!-- 정적 뷰 2: 개별 역학 시스템 워크스페이스 (#/saju, #/liuyao 등) -->
+        <!-- 정적 뷰 2: 개별 역학·오라클 시스템 워크스페이스 (/saju, /tarot, /liuyao 등) -->
         <section id="view-workspace" class="workspace-frame" hidden>
           <div class="workspace-header">
             <div class="workspace-title-group">
@@ -923,7 +1024,40 @@
             </div>
           </div>
 
+          <div id="workspace-ritual-bar" class="workspace-ritual-bar" hidden>
+            <div class="ritual-action-cluster">
+              <button type="button" id="btn-workspace-cast" class="btn-mono btn-solid">
+                🎲 새 진성 난수로 리추얼 추첨
+              </button>
+              <button type="button" id="btn-workspace-replay" class="btn-mono">
+                🔁 현재 시드 물리 연출 재생
+              </button>
+            </div>
+            <div class="ritual-meta-cluster">
+              <span id="workspace-seed-pill" class="badge-mono">SEED: -</span>
+            </div>
+          </div>
+
           <div id="workspace-slot" class="workspace-slot"></div>
+
+          <div id="visual-stage-wrapper" class="visual-stage-wrapper" hidden>
+            <div class="visual-stage-header">
+              <div class="visual-stage-title-wrap">
+                <span id="visual-stage-index" class="visual-stage-index">STAGE // PHYSICAL SIMULATION</span>
+                <span id="visual-stage-caption" class="visual-stage-caption"></span>
+              </div>
+              <div class="visual-stage-tools">
+                <button type="button" id="btn-stage-reset-cam" class="btn-mono" hidden>
+                  🎥 카메라 초기화
+                </button>
+                <button type="button" id="btn-stage-fold" class="btn-mono">▲ 연출 접기</button>
+              </div>
+            </div>
+            <div class="visual-stage">
+              <div id="webgl-stage-mount" class="webgl-stage-mount" hidden></div>
+              <div id="svg-stage-mount" class="svg-stage-mount" hidden></div>
+            </div>
+          </div>
 
           <div id="workspace-actions" class="workspace-actions">
             <div class="workspace-copy-group">
@@ -946,10 +1080,30 @@
 
       <footer class="archive-footer">
         <span>
-          <strong>모든 천문·역학 연산 및 프로필 데이터는 외부 서버 전송 없이 브라우저 내부에서만 처리됩니다.</strong>
+          <strong>모든 천문·역학·오라클 연산 및 프로필 데이터는 외부 서버 전송 없이 브라우저 내부에서만 처리됩니다.</strong>
         </span>
-        <span>IF4EVER // 17 CANONICAL SYSTEMS LOSSLESS ARCHIVE</span>
+        <span>IF4EVER // 26 CANONICAL SYSTEMS LOSSLESS ARCHIVE</span>
       </footer>
+    </div>
+
+    <!-- 카드 확대 및 도상 상세 모달 -->
+    <div id="card-zoom-modal" class="card-zoom-modal" role="dialog" aria-modal="true" hidden>
+      <div class="card-zoom-backdrop" data-zoom-close></div>
+      <div class="card-zoom-panel">
+        <div class="card-zoom-header">
+          <div class="card-zoom-title-group">
+            <span id="zoom-modal-pos" class="badge-mono">CARD #1</span>
+            <strong id="zoom-modal-title" class="card-zoom-title">Card Detail</strong>
+          </div>
+          <div class="card-zoom-actions">
+            <button type="button" class="btn-mono" data-zoom-close>✕ 닫기</button>
+          </div>
+        </div>
+        <div class="card-zoom-body">
+          <div id="zoom-modal-art" class="card-zoom-art"></div>
+          <div id="zoom-modal-details" class="card-zoom-details"></div>
+        </div>
+      </div>
     </div>
 
     <div id="toast-bar" class="toast-bar" role="status" aria-live="polite"></div>

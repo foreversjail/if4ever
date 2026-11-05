@@ -1,3 +1,4 @@
+import { createSeededRng } from '../core/entropy.js';
 import {
   BRANCH_INFO,
   ELEMENT_CONTROLS,
@@ -12,15 +13,6 @@ import {
   getSixBeastsByDayStem,
 } from './hexagramsData.js';
 
-const DEFAULT_COINS = [
-  [3, 3, 3], // 1효 = 9
-  [2, 2, 2], // 2효 = 6
-  [3, 3, 3], // 3효 = 9
-  [2, 3, 3], // 4효 = 8
-  [3, 2, 3], // 5효 = 8
-  [2, 3, 2], // 6효 = 7
-];
-
 const LINE_TITLE_MAP = [
   '1효(초효)',
   '2효',
@@ -30,41 +22,14 @@ const LINE_TITLE_MAP = [
   '6효(상효)',
 ];
 
-function normalizeCoins(rawCoins) {
-  if (!Array.isArray(rawCoins) || rawCoins.length !== 6) {
-    return DEFAULT_COINS.map((row) => [...row]);
-  }
-  return rawCoins.map((entry, idx) => {
-    if (Array.isArray(entry) && entry.length === 3) {
-      return entry.map((v) => (Number(v) === 3 ? 3 : 2));
-    }
-    const num = Number(entry);
-    if (num === 6) return [2, 2, 2];
-    if (num === 7) return [2, 3, 2];
-    if (num === 8) return [2, 3, 3];
-    if (num === 9) return [3, 3, 3];
-    return [...DEFAULT_COINS[idx]];
-  });
-}
-
-function tossTrueRandomCoins() {
-  const buf = new Uint8Array(18);
-  if (typeof crypto !== 'undefined' && typeof crypto.getRandomValues === 'function') {
-    crypto.getRandomValues(buf);
-  } else {
-    for (let i = 0; i < 18; i += 1) {
-      buf[i] = Math.random() < 0.5 ? 0 : 1;
-    }
-  }
-  const coins = [];
-  for (let line = 0; line < 6; line += 1) {
-    coins.push([
-      (buf[line * 3] & 1) ? 3 : 2,
-      (buf[line * 3 + 1] & 1) ? 3 : 2,
-      (buf[line * 3 + 2] & 1) ? 3 : 2,
-    ]);
-  }
-  return coins;
+function deriveSeededCoins(seed) {
+  const rng = createSeededRng(seed, 'liuyao-three-coins-6');
+  const coins = Array.from({ length: 6 }, () => [
+    rng.nextBool(0.5) ? 3 : 2,
+    rng.nextBool(0.5) ? 3 : 2,
+    rng.nextBool(0.5) ? 3 : 2,
+  ]);
+  return { coins, rng };
 }
 
 function resolveTimezoneDisplay(geo) {
@@ -127,105 +92,12 @@ function computeGuaShenBranch(shiLine, shiIsYang) {
 }
 
 export const liuyaoEngine = {
-  defaultOptions: {
-    coins: DEFAULT_COINS,
-  },
+  defaultOptions: {},
 
-  renderControls(container, options, updateOptions) {
-    const coins = normalizeCoins(options.coins);
-    const wrapper = document.createElement('div');
-    wrapper.className = 'slot-panel';
-
-    const sumLabel = (sum) => {
-      if (sum === 6) return '6 노음(× 동)';
-      if (sum === 7) return '7 소양(— 정)';
-      if (sum === 8) return '8 소음(-- 정)';
-      return '9 노양(○ 동)';
-    };
-
-    wrapper.innerHTML = `
-      <div class="slot-header">
-        <span class="slot-title">육효 삼전기괘(三錢起卦) 컨트롤 — 앞면(3) / 뒷면(2)</span>
-        <button type="button" class="btn-mono btn-solid" data-action="crypto-toss">
-          삼전기괘 자동 던지기 (진성 난수 crypto.getRandomValues)
-        </button>
-      </div>
-      <div class="slot-grid-6">
-        ${coins
-          .map((row, lineIdx) => {
-            const sum = row[0] + row[1] + row[2];
-            return `
-            <div class="slot-field liuyao-card">
-              <div class="liuyao-card-head">
-                <span class="slot-label liuyao-line-title">${lineIdx + 1}효</span>
-                <span class="slot-label">${row.join('-')}=${sum}</span>
-              </div>
-              <div class="liuyao-coins-row">
-                ${row
-                  .map(
-                    (cVal, cIdx) => `
-                  <button
-                    type="button"
-                    class="btn-mono liuyao-coin-btn"
-                    data-coin-line="${lineIdx}"
-                    data-coin-idx="${cIdx}"
-                    title="클릭하여 동전 앞(3)/뒤(2) 전환"
-                  >${cVal}</button>
-                `
-                  )
-                  .join('')}
-              </div>
-              <select class="input-mono liuyao-sum-select" data-sum-line="${lineIdx}">
-                ${[6, 7, 8, 9]
-                  .map(
-                    (v) =>
-                      `<option value="${v}" ${sum === v ? 'selected' : ''}>${sumLabel(v)}</option>`
-                  )
-                  .join('')}
-              </select>
-            </div>
-          `;
-          })
-          .join('')}
-      </div>
-    `;
-
-    wrapper.querySelector('[data-action="crypto-toss"]').addEventListener('click', () => {
-      const nextCoins = tossTrueRandomCoins();
-      updateOptions({ coins: nextCoins });
-    });
-
-    wrapper.querySelectorAll('[data-coin-line]').forEach((btn) => {
-      btn.addEventListener('click', () => {
-        const lIdx = Number(btn.getAttribute('data-coin-line'));
-        const cIdx = Number(btn.getAttribute('data-coin-idx'));
-        const next = coins.map((r) => [...r]);
-        next[lIdx][cIdx] = next[lIdx][cIdx] === 3 ? 2 : 3;
-        updateOptions({ coins: next });
-      });
-    });
-
-    wrapper.querySelectorAll('[data-sum-line]').forEach((sel) => {
-      sel.addEventListener('change', (e) => {
-        const lIdx = Number(e.target.getAttribute('data-sum-line'));
-        const sum = Number(e.target.value);
-        const presetMap = {
-          6: [2, 2, 2],
-          7: [2, 3, 2],
-          8: [2, 3, 3],
-          9: [3, 3, 3],
-        };
-        const next = coins.map((r) => [...r]);
-        next[lIdx] = [...presetMap[sum]];
-        updateOptions({ coins: next });
-      });
-    });
-
-    container.appendChild(wrapper);
-  },
+  renderControls: null,
 
   compute(ctx) {
-    const coins = normalizeCoins(ctx.options?.coins);
+    const { coins, rng } = deriveSeededCoins(ctx.seed);
     const sums = coins.map((r) => r[0] + r[1] + r[2]);
 
     // Original lines (7, 9 -> 1 Yang; 6, 8 -> 0 Yin)
@@ -250,7 +122,7 @@ export const liuyaoEngine = {
       changedHex.yingLine
     );
 
-    const pillars = computeExactFourPillars(ctx.primarySolar);
+    const pillars = computeExactFourPillars(ctx.horarySolar || ctx.primarySolar);
     const shen = computeWenWangShenSha(pillars.day.stem, pillars.day.branch, pillars.month.branch);
     const beasts = getSixBeastsByDayStem(pillars.day.stem);
 
@@ -290,17 +162,20 @@ export const liuyaoEngine = {
       fuShenText = fuEntries.join(' / ');
     }
 
+    const activeSolar = ctx.horarySolar || ctx.primarySolar;
     const tzLabel = resolveTimezoneDisplay(ctx.geo);
     const coinsFormatted = coins
       .map((r, idx) => `${idx + 1}효 ${r[0]}-${r[1]}-${r[2]}=${sums[idx]}`)
       .join(', ');
 
     const linesOut = [
-      `- 점사 시각: ${ctx.primarySolar.utcDate.toISOString()} (${tzLabel})`,
+      `[IF4EVER ORACLE TELEMETRY // ${ctx.engine.no}. ${ctx.engine.nameKo} (${ctx.engine.nameEn})]`,
+      `- 점사 시각: ${activeSolar.utcDate.toISOString()} (${tzLabel})`,
+      `- 재현 난수 시드(Seed): ${rng.seed} (PRNG Digest: 0x${rng.fingerprint})`,
       `- 일진: ${pillars.day.ganZhi}`,
       `- 월건: ${pillars.month.ganZhi} (${pillars.month.branch})`,
       `- 일월 기준: 절기 월건 + 현지 일진`,
-      `- 방식: 삼전기괘(동전 3개, 1효부터 6효)`,
+      `- 방식: 삼전기괘(청동 엽전 3개 × 6효 CSPRNG 물리 투척, 앞면 3 / 뒷면 2)`,
       `- 동전값: ${coinsFormatted}`,
       `- 본괘: ${origHex.no}. ${origHex.nameKo}(${origHex.hanjaShort}) (${origHex.upper.ko}(${origHex.upper.hanja})/${origHex.lower.ko}(${origHex.lower.hanja}))`,
       `- 궁/세응: ${origHex.palaceHanja}(${origHex.palaceElement}) / ${origHex.generationHanja} / 世 ${origHex.shiLine}, 應 ${origHex.yingLine}`,
@@ -371,7 +246,7 @@ export const liuyaoEngine = {
     const changedSpecialType = checkHexagramClashOrCombine(changedNajia);
 
     linesOut.push(
-      `- 점사 사주(절기·진태양시 반영): 연주 ${pillars.year.ganZhi} / 월주 ${pillars.month.ganZhi} / 일주 ${pillars.day.ganZhi} / 시주 ${pillars.hour.ganZhi} (적용시각: ${ctx.primarySolar.formatted.effective}, 진태양시 보정: ${ctx.useTrueSolarTime ? ctx.primarySolar.formatted.rawTotalOffsetKo : '미적용'})`
+      `- 점사 사주(절기·진태양시 반영): 연주 ${pillars.year.ganZhi} / 월주 ${pillars.month.ganZhi} / 일주 ${pillars.day.ganZhi} / 시주 ${pillars.hour.ganZhi} (적용시각: ${activeSolar.formatted.effective}, 진태양시 보정: ${ctx.useTrueSolarTime ? activeSolar.formatted.rawTotalOffsetKo : '미적용'})`
     );
     linesOut.push(
       `- 괘신(卦身) 및 특수괘상: 괘신 지지(${guaShenBranch}) [${guaShenPresentLines.length > 0 ? `본괘 ${guaShenPresentLines.join(', ')} 임함` : '본괘 내 불현(伏)'}] / 본괘 특성(${origSpecialType}) -> 변괘 특성(${changedSpecialType})`
@@ -387,6 +262,20 @@ export const liuyaoEngine = {
       linesOut.push(`- 변괘 괘사: ${changedHex.guaCi}`);
     }
 
-    return linesOut.join('\n');
+    return {
+      rawText: linesOut.join('\n'),
+      seed: rng.seed,
+      visualPayload: {
+        type: '3d',
+        simType: 'liuyao',
+        simData: {
+          coins,
+          sums,
+          origTitle: `#${origHex.no} ${origHex.nameKo}`,
+          changedTitle: `#${changedHex.no} ${changedHex.nameKo}`,
+          seed: rng.seed,
+        },
+      },
+    };
   },
 };
