@@ -402,9 +402,12 @@ function seoStaticPagesPlugin() {
       });
       fs.writeFileSync(rootIndexPath, enrichedRootHtml, 'utf8');
 
-      // 2. Generate SPA fallback 404.html & _redirects for clean URL hosting
+      // 2. Generate SPA fallback 404.html (Cloudflare Workers uses wrangler.jsonc assets.not_found_handling instead of _redirects)
       fs.writeFileSync(path.join(outDir, '404.html'), enrichedRootHtml, 'utf8');
-      fs.writeFileSync(path.join(outDir, '_redirects'), '/* /index.html 200\n', 'utf8');
+      const legacyRedirectsPath = path.join(outDir, '_redirects');
+      if (fs.existsSync(legacyRedirectsPath)) {
+        fs.unlinkSync(legacyRedirectsPath);
+      }
 
       // 3. Generate dedicated static HTML for each of the 26 clean URLs (/saju, /tarot, /liuyao, ...)
       for (const route of SEO_ROUTES) {
