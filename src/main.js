@@ -71,6 +71,7 @@ import {
   rollAstragaloi,
   rollAstrodice,
   rollLiuyaoCoins,
+  spinMeihuaLuopan,
   splitYarrowStalks,
 } from './visual/procedural3D.js';
 import {
@@ -1302,14 +1303,16 @@ function renderVisualStage(engine, visualPayload, state, { forceReplay = false }
     const captionMap = isEn
       ? {
           liuyao: '3 Qianlong Brass Coins × 6 Sequential Rigid-Body Throws (三錢起卦) — 1:1 Synced with Prompt',
-          iching: '50 Yarrow Stalks (18 Changes) Asymmetric Sortilege Simulation',
+          iching: '50 Yarrow Stalks Rapid 18-Change Sortilege (大衍五十 · 十八變) — 1:1 Synced with Prompt',
+          meihua: 'Pre-Heaven Bagua Rotating Luopan Dial + Song Counting-Rod Abacus (先天八卦 羅經 + 算木) — 1:1 Synced',
           runes: 'Elder Futhark River-Stone Physical Casting',
           astrodice: '3 Dodecahedral Astrological Dice Rigid-Body Roll',
           astragaloi: '5 Ancient Greek Sheep Knucklebones Asymmetric Roll',
         }
       : {
           liuyao: '건륭통보 3매 × 6회 연속 실제 물리 투척 (三錢起卦 · 프롬프트 동전값 1:1 연동)',
-          iching: '주역 대연지수 50시초 18변 분책 물리 시뮬레이션',
+          iching: '주역 대연지수 50시초 18변 빠른 분책·괘일·설사·귀기 연출 (프롬프트 18변 1:1 연동)',
+          meihua: '회전식 선천팔괘 나경(羅經) 원반 + 송대 산목(算木) 수리 셈판 (프롬프트 수리·본호변괘 1:1 연동)',
           runes: '엘더 푸타크 강자갈 룬 스톤 물리 캐스팅',
           astrodice: '정십이면체 점성술 주사위 3종 강체 투척',
           astragaloi: '고대 그리스 양 복사뼈 5개 비대칭 강체 투척',
@@ -1325,7 +1328,12 @@ function renderVisualStage(engine, visualPayload, state, { forceReplay = false }
       engineId: engine.id,
       simType: visualPayload.simType,
       simData: visualPayload.simData,
-      lang: visualPayload.simType === 'liuyao' ? state.lang : undefined,
+      lang:
+        visualPayload.simType === 'liuyao' ||
+        visualPayload.simType === 'iching' ||
+        visualPayload.simType === 'meihua'
+          ? state.lang
+          : undefined,
     });
     if (!forceReplay && sig === lastVisualSignature) return;
     lastVisualSignature = sig;
@@ -1334,7 +1342,9 @@ function renderVisualStage(engine, visualPayload, state, { forceReplay = false }
     if (visualPayload.simType === 'liuyao') {
       rollLiuyaoCoins(webglMount, { ...simData, lang: state.lang });
     } else if (visualPayload.simType === 'iching') {
-      splitYarrowStalks(webglMount, simData);
+      splitYarrowStalks(webglMount, { ...simData, lang: state.lang });
+    } else if (visualPayload.simType === 'meihua') {
+      spinMeihuaLuopan(webglMount, { ...simData, lang: state.lang });
     } else if (visualPayload.simType === 'runes') {
       castTokens(webglMount, { type: 'runes', ...simData });
     } else if (visualPayload.simType === 'astrodice') {

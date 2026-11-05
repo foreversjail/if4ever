@@ -102,7 +102,8 @@ export const meihuaEngine = {
   },
 
   compute(ctx) {
-    const s = ctx.horarySolar || ctx.primarySolar;
+    const s =
+      ctx.timeBasis === 'natal' ? ctx.natalSolar : ctx.horarySolar || ctx.primarySolar;
     const pillars = computeExactFourPillars(s);
     const rawMode = ctx.options?.castMode || 'auto';
     const effectiveMode =
@@ -120,9 +121,11 @@ export const meihuaEngine = {
     let formulaDetailUpper;
     let formulaDetailLower;
     let formulaDetailMoving;
+    let resolvedSeed = ctx.seed;
 
     if (effectiveMode === 'seed') {
       const rng = createSeededRng(ctx.seed, 'meihua-seed-numbers');
+      resolvedSeed = rng.seed;
       upperSum = rng.nextInt(1, 64);
       lowerSum = rng.nextInt(1, 64);
       movingSum = upperSum + lowerSum + hourBranchNum;
@@ -231,6 +234,100 @@ export const meihuaEngine = {
       `- 주역 원전 — 변괘 괘사: ${changedHex.guaCi}`,
     ];
 
-    return linesOut.join('\n');
+    const uXiantian = mod8ToXiantian(upperSum);
+    const lXiantian = mod8ToXiantian(lowerSum);
+    const xiantianEnMap = {
+      1: 'Qian',
+      2: 'Dui',
+      3: 'Li',
+      4: 'Zhen',
+      5: 'Xun',
+      6: 'Kan',
+      7: 'Gen',
+      8: 'Kun',
+    };
+    const hexUnicode = (no) =>
+      no >= 1 && no <= 64 ? String.fromCodePoint(0x4dc0 + no - 1) : '';
+
+    return {
+      rawText: linesOut.join('\n'),
+      seed: resolvedSeed,
+      visualPayload: {
+        type: '3d',
+        simType: 'meihua',
+        simData: {
+          mode: effectiveMode,
+          upperSum,
+          lowerSum,
+          movingSum,
+          upperXiantian: uXiantian,
+          lowerXiantian: lXiantian,
+          movingLine,
+          timeComponents: {
+            yearBranch: pillars.year.branch,
+            yearNum: yearBranchNum,
+            lunarMonth: lunarMonthNum,
+            lunarDay: lunarDayNum,
+            hourBranch: pillars.hour.branch,
+            hourNum: hourBranchNum,
+          },
+          upperTrigram: {
+            ko: upperTrigram.ko,
+            hanja: upperTrigram.hanja,
+            en: xiantianEnMap[upperTrigram.xiantianNum] || upperTrigram.hanja,
+            symbol: upperTrigram.symbol,
+            element: upperTrigram.element,
+            xiantianNum: upperTrigram.xiantianNum,
+          },
+          lowerTrigram: {
+            ko: lowerTrigram.ko,
+            hanja: lowerTrigram.hanja,
+            en: xiantianEnMap[lowerTrigram.xiantianNum] || lowerTrigram.hanja,
+            symbol: lowerTrigram.symbol,
+            element: lowerTrigram.element,
+            xiantianNum: lowerTrigram.xiantianNum,
+          },
+          origHex: {
+            no: origHex.no,
+            num: origHex.no,
+            name: origHex.nameKo,
+            nameKo: origHex.nameKo,
+            hanja: origHex.hanjaFull,
+            hanjaFull: origHex.hanjaFull,
+            symbol: hexUnicode(origHex.no),
+            lines: origHex.lines,
+          },
+          mutualHex: {
+            no: mutualHex.no,
+            num: mutualHex.no,
+            name: mutualHex.nameKo,
+            nameKo: mutualHex.nameKo,
+            hanja: mutualHex.hanjaFull,
+            hanjaFull: mutualHex.hanjaFull,
+            symbol: hexUnicode(mutualHex.no),
+            lines: mutualHex.lines,
+          },
+          changedHex: {
+            no: changedHex.no,
+            num: changedHex.no,
+            name: changedHex.nameKo,
+            nameKo: changedHex.nameKo,
+            hanja: changedHex.hanjaFull,
+            hanjaFull: changedHex.hanjaFull,
+            symbol: hexUnicode(changedHex.no),
+            lines: changedHex.lines,
+          },
+          isMovingInLower,
+          tiSummaryKo: `체:${isMovingInLower ? '상' : '하'}${tiTrigram.hanja}(${tiTrigram.element})`,
+          tiSummaryEn: `Ti:${isMovingInLower ? 'Upr' : 'Lwr'} ${tiTrigram.hanja}(${tiTrigram.element})`,
+          yongSummaryKo: `용:${isMovingInLower ? '하' : '상'}${origYongTrigram.hanja}(${origYongTrigram.element})→${changedYongTrigram.hanja}(${changedYongTrigram.element})`,
+          yongSummaryEn: `Yong:${isMovingInLower ? 'Lwr' : 'Upr'} ${origYongTrigram.hanja}→${changedYongTrigram.hanja}`,
+          relOrigTag: relOrig.tag || relOrig.summary,
+          relChangedTag: relChanged.tag || relChanged.summary,
+          totalQiShu,
+          seed: resolvedSeed,
+        },
+      },
+    };
   },
 };

@@ -168,9 +168,9 @@ export const ENGINE_I18N_META = {
       '3D rigid-body 3-coin × 6-line Qianlong brass toss simulation with Jing Fang Najia, World/Response, Six Kin, Hidden Spirits, Six Beasts & Void',
   },
   meihua: {
-    schoolEn: 'Shao Yong Pre-Heaven Yi · Time/Seed/Number · Ti-Yong Five Elements',
+    schoolEn: 'Shao Yong Pre-Heaven Luopan & Counting Rods 3D · Ti-Yong Five Elements',
     descriptionEn:
-      'Pre-Heaven temporal, CSPRNG seed, and numerological casting with Primary/Nuclear/Relating hexagrams and seasonal Ti-Yong Five-Element生克',
+      '3D Pre-Heaven Bagua Luopan dial & counting-rod abacus ritual synced 1:1 with temporal, CSPRNG seed & numerological Primary/Nuclear/Relating casting',
   },
   tarot: {
     schoolEn: 'Golden Dawn 78 Decans · 1909 RWS Plates · Elemental Dignities',

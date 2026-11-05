@@ -7,8 +7,9 @@
  *  - rollAstrodice(resultData, options)     -> 3 Dodecahedron dice (Planets, Signs, Houses)
  *  - rollAstragaloi(resultData, options)    -> 5 Asymmetric Greek Sheep Knucklebones (1.6 x 1.0 x 0.7)
  *  - castTokens(type, resultData, options)  -> Elder Futhark Runes 24+1 River Pebbles
- *  - splitYarrowStalks(resultData, options) -> 50 I Ching Yarrow Stalks Division + 6 Hexagram Staves
+ *  - splitYarrowStalks(resultData, options) -> 50 I Ching Yarrow Stalks Rapid 18-Change Sortilege + Live Tally HUD
  *  - rollLiuyaoCoins(resultData, options)   -> 3 Antique Brass Coins × 6 Sequential Throws (三錢起卦) + Live Tally HUD
+ *  - spinMeihuaLuopan(resultData, options)  -> Pre-Heaven Bagua Luopan Dial + Song Counting-Rod Abacus (梅花易數)
  */
 
 import * as THREE from 'three';
@@ -997,109 +998,576 @@ export function castTokens(type, arg1, arg2, arg3) {
 }
 
 /* ==========================================================================
-   4. I CHING 50 YARROW STALKS DIVISION + 6 HEXAGRAM STAVES
+   4. I CHING 50 YARROW STALKS — RAPID 18-CHANGE SORTILEGE (大衍五十 · 十八變)
    ========================================================================== */
+
+function buildFallbackLineChanges(lineValue, lineNo = 1) {
+  // Deterministic fallback 3-change trace whose remaining / 4 === lineValue
+  // Change 1 extracts 5 or 9; Changes 2 & 3 extract 4 or 8.
+  // Sum of 3 extractions = 49 - 4 * lineValue:
+  //   9 -> 13 (5 + 4 + 4)
+  //   8 -> 17 (9 + 4 + 4 or 5 + 8 + 4)
+  //   7 -> 21 (9 + 8 + 4 or 5 + 8 + 8)
+  //   6 -> 25 (9 + 8 + 8)
+  const val = [6, 7, 8, 9].includes(lineValue) ? lineValue : 7;
+  const extPlan =
+    val === 9
+      ? [5, 4, 4]
+      : val === 8
+      ? lineNo % 2 === 0
+        ? [5, 8, 4]
+        : [9, 4, 4]
+      : val === 7
+      ? lineNo % 2 === 0
+        ? [5, 8, 8]
+        : [9, 8, 4]
+      : [9, 8, 8];
+
+  let pool = 49;
+  return extPlan.map((ext, idx) => {
+    // Pick left so remL + remR + 1 === ext
+    let left = Math.floor(pool * 0.46) + ((lineNo + idx) % 3);
+    for (let probe = 6; probe <= pool - 6; probe += 1) {
+      const rProbe = pool - probe - 1;
+      const rl = probe % 4 === 0 ? 4 : probe % 4;
+      const rr = rProbe % 4 === 0 ? 4 : rProbe % 4;
+      if (1 + rl + rr === ext) {
+        left = probe;
+        break;
+      }
+    }
+    const right = pool - left - 1;
+    const remL = left % 4 === 0 ? 4 : left % 4;
+    const remR = right % 4 === 0 ? 4 : right % 4;
+    const extracted = 1 + remL + remR;
+    const remaining = pool - extracted;
+    const step = {
+      changeIndex: idx + 1,
+      poolBefore: pool,
+      left,
+      gwaeIl: 1,
+      right,
+      remL,
+      remR,
+      extracted,
+      remaining,
+    };
+    pool = remaining;
+    return step;
+  });
+}
 
 export function splitYarrowStalks(arg1, arg2, arg3) {
   const { container, resultData } = resolveContainerAndArgs(arg1, arg2, arg3);
   const stage = ensure3DStage(container);
   if (!stage) return;
 
-  const lineValues =
+  const isEn = resultData.lang === 'en';
+  const rawLines =
     Array.isArray(resultData.lines) && resultData.lines.length === 6
-      ? resultData.lines.map((l) => (typeof l === 'object' ? Number(l.lineValue ?? l.value ?? 7) : Number(l)))
+      ? resultData.lines
       : [7, 8, 9, 7, 6, 8];
 
-  const leftHeapCount = Math.max(4, Math.min(43, Number(resultData.leftHeap ?? 23)));
-  const rightHeapCount = 49 - leftHeapCount;
+  const linesData = rawLines.map((entry, idx) => {
+    if (entry && typeof entry === 'object') {
+      const lv = Number(entry.lineValue ?? entry.value ?? 7);
+      const changes =
+        Array.isArray(entry.changes) && entry.changes.length === 3
+          ? entry.changes
+          : buildFallbackLineChanges(lv, idx + 1);
+      const finalStalks = Number(entry.finalStalks ?? changes[2].remaining ?? lv * 4);
+      return { lineIndex: idx + 1, lineValue: lv, finalStalks, changes };
+    }
+    const lv = Number(entry) || 7;
+    const changes = buildFallbackLineChanges(lv, idx + 1);
+    return { lineIndex: idx + 1, lineValue: lv, finalStalks: lv * 4, changes };
+  });
+
+  const lineValues = linesData.map((d) => d.lineValue);
+
+  // Center the yarrow mat on the left-center of the plinth so the right-side tally overlay never obscures stalks
+  const centerX = -1.65;
+  const activeZ = 0.72;
+  const trayZ = -1.52;
+  const taijiZ = -2.58;
 
   const rootGroup = new THREE.Group();
-  const stalkMat = new THREE.MeshStandardMaterial({ color: 0xcab270, roughness: 0.62 });
-  const stalkGeo = new THREE.CylinderGeometry(0.022, 0.022, 3.1, 8);
+
+  // Subtle ritual mat border + 3 darkwood remainder trays (1변·2변·3변 귀기함) + Taiji stalk rest
+  const borderMat = new THREE.MeshBasicMaterial({ color: 0xb9b2a4, side: THREE.DoubleSide });
+  const matFrameOuter = new THREE.Mesh(new THREE.RingGeometry(2.68, 2.74, 4), borderMat);
+  matFrameOuter.rotation.x = -Math.PI / 2;
+  matFrameOuter.rotation.z = Math.PI / 4;
+  matFrameOuter.position.set(centerX, 0.005, 0.45);
+  rootGroup.add(matFrameOuter);
+
+  const darkWoodMat = new THREE.MeshStandardMaterial({
+    color: 0x583b22,
+    roughness: 0.72,
+    metalness: 0.05,
+  });
+  const crimsonSilkMat = new THREE.MeshStandardMaterial({
+    color: 0x8f2219,
+    roughness: 0.55,
+    metalness: 0.08,
+  });
+
+  // Taiji 1-stalk stand (태극 일책 거치대)
+  const taijiRest = new THREE.Mesh(new THREE.BoxGeometry(3.15, 0.07, 0.24), darkWoodMat);
+  taijiRest.position.set(centerX, 0.035, taijiZ);
+  taijiRest.castShadow = true;
+  taijiRest.receiveShadow = true;
+  const taijiPillowL = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.13, 0.28), crimsonSilkMat);
+  taijiPillowL.position.set(centerX - 1.1, 0.065, taijiZ);
+  const taijiPillowR = taijiPillowL.clone();
+  taijiPillowR.position.set(centerX + 1.1, 0.065, taijiZ);
+  rootGroup.add(taijiRest, taijiPillowL, taijiPillowR);
+
+  // 3 Remainder Trays for 1st, 2nd, 3rd Change (귀기 3변 트레이)
+  const trayOffsetsX = [-1.52, 0, 1.52];
+  trayOffsetsX.forEach((dx) => {
+    const trayBase = new THREE.Mesh(new THREE.BoxGeometry(1.26, 0.04, 0.52), darkWoodMat);
+    trayBase.position.set(centerX + dx, 0.02, trayZ);
+    trayBase.receiveShadow = true;
+    rootGroup.add(trayBase);
+  });
+
+  // 50 Bamboo Yarrow Stalks (1 Taiji + 49 Active Sortilege Stalks)
+  const stalkGeo = new THREE.CylinderGeometry(0.021, 0.021, 2.48, 8);
   stalkGeo.rotateX(Math.PI / 2);
 
-  const taijiStalk = new THREE.Mesh(stalkGeo, stalkMat);
+  const bambooShades = [
+    new THREE.MeshStandardMaterial({ color: 0xd4be7a, roughness: 0.58, metalness: 0.03 }),
+    new THREE.MeshStandardMaterial({ color: 0xc7af69, roughness: 0.62, metalness: 0.03 }),
+    new THREE.MeshStandardMaterial({ color: 0xdec989, roughness: 0.55, metalness: 0.03 }),
+  ];
+  const gwaeIlMat = new THREE.MeshStandardMaterial({
+    color: 0xb53727,
+    roughness: 0.48,
+    metalness: 0.06,
+  });
+
+  // Stalk #0: Taiji (태극 1책 — 불용, 거치대에 고정)
+  const taijiStalk = new THREE.Mesh(stalkGeo, gwaeIlMat);
   taijiStalk.rotation.y = Math.PI / 2;
-  taijiStalk.position.set(-2.1, 0.05, -2.6);
+  taijiStalk.position.set(centerX, 0.145, taijiZ);
   taijiStalk.castShadow = true;
   rootGroup.add(taijiStalk);
 
-  const leftGroup = new THREE.Group();
-  const rightGroup = new THREE.Group();
+  // Stalks #1..#49: Active 49 stalks
+  const activeStalks = [];
   for (let i = 0; i < 49; i += 1) {
-    const m = new THREE.Mesh(stalkGeo, stalkMat);
-    m.castShadow = true;
-    if (i < leftHeapCount) {
-      const localIdx = i;
-      m.position.set((localIdx - leftHeapCount / 2) * 0.042, 0.03 + (localIdx % 3) * 0.024, 0.35);
-      m.rotation.y = ((localIdx % 5) - 2) * 0.018;
-      leftGroup.add(m);
-    } else {
-      const localIdx = i - leftHeapCount;
-      m.position.set((localIdx - rightHeapCount / 2) * 0.042, 0.03 + (localIdx % 3) * 0.024, 0.35);
-      m.rotation.y = ((localIdx % 5) - 2) * 0.018;
-      rightGroup.add(m);
+    const mesh = new THREE.Mesh(stalkGeo, bambooShades[i % bambooShades.length]);
+    mesh.castShadow = true;
+    mesh.receiveShadow = true;
+    rootGroup.add(mesh);
+    activeStalks.push(mesh);
+  }
+
+  // Precompute deterministic start/end poses for all 49 stalks across every phase of all 6 lines!
+  // Each line = 3 changes × 22 frames (split+gwaeIl 7f, mod4-extract 8f, tray-sweep+regather 7f) + 11f ÷4 bundle hold = 77 frames/line
+  // Total playback = 77 * 6 = 462 frames (~7.6s at 60fps — brisk, legible, ritualistic)
+  const CHANGE_FRAMES = 22;
+  const BUNDLE_HOLD_FRAMES = 11;
+  const LINE_STRIDE = CHANGE_FRAMES * 3 + BUNDLE_HOLD_FRAMES; // 77 frames
+  const TOTAL_PLAYBACK_FRAMES = LINE_STRIDE * 6; // 462 frames
+
+  function makeCenterGatherTargets(poolCount, extractedSlots) {
+    const poses = new Array(49);
+    for (let i = 0; i < 49; i += 1) {
+      const traySlot = extractedSlots[i];
+      if (traySlot) {
+        poses[i] = traySlot;
+      } else {
+        const spread = (i - (poolCount - 1) / 2) * 0.036;
+        const layer = (i % 3) * 0.026;
+        poses[i] = {
+          x: centerX + spread,
+          y: 0.032 + layer,
+          z: activeZ,
+          ry: ((i % 5) - 2) * 0.012,
+        };
+      }
+    }
+    return poses;
+  }
+
+  function makeTrayPose(changeIdx, localExtractedIdx, totalExtracted) {
+    const trayX = centerX + trayOffsetsX[changeIdx];
+    const zOffset = (localExtractedIdx - (totalExtracted - 1) / 2) * 0.044;
+    const yLayer = Math.floor(localExtractedIdx / 5) * 0.034;
+    return {
+      x: trayX,
+      y: 0.068 + yLayer,
+      z: trayZ + zOffset,
+      ry: Math.PI / 2 + ((localExtractedIdx % 3) - 1) * 0.02,
+    };
+  }
+
+  // Build per-line keyframe snapshots for the 49 stalks:
+  // Snapshots per line:
+  //   s0: initial 49 gathered at center
+  //   For c = 0, 1, 2:
+  //     splitPose: Left heap + Gwae-Il(1) lifted at center + Right heap
+  //     remPose:   Left groups-of-4 + (Gwae-Il + remL + remR pulled forward) + Right groups-of-4
+  //     gatherPose: Extracted laid into tray[c], remaining gathered at center
+  //   bundlePose: Final 24/28/32/36 stalks arranged into 6/7/8/9 distinct 4-stalk packets!
+  const lineKeyframes = linesData.map((lineObj) => {
+    const extractedSlots = new Array(49).fill(null);
+    const initialGather = makeCenterGatherTargets(49, extractedSlots);
+    const changeSnaps = [];
+
+    let activePool = 49;
+    for (let c = 0; c < 3; c += 1) {
+      const ch = lineObj.changes[c];
+      const leftN = ch.left;
+      const rightN = ch.right;
+      const remL = ch.remL;
+      const remR = ch.remR;
+
+      // Index layout inside [0 .. activePool - 1]:
+      //   [0 .. leftN - remL - 1]         -> surviving Left stalks (multiple of 4)
+      //   [leftN - remL .. leftN - 1]     -> remL extracted from Left
+      //   [leftN]                         -> Gwae-Il (掛一 = 1)
+      //   [leftN + 1 .. activePool - 1 - remR] -> surviving Right stalks (multiple of 4)
+      //   [activePool - remR .. activePool - 1] -> remR extracted from Right
+      // Notice wait: to keep surviving stalks contiguous [0 .. ch.remaining - 1] for the next change,
+      // we assign surviving Left to [0 .. leftN - remL - 1], surviving Right to [leftN - remL .. ch.remaining - 1],
+      // and extracted stalks to [ch.remaining .. activePool - 1]!
+      const survLeftCount = leftN - remL;
+      const survRightCount = rightN - remR;
+      const gwaeIdx = ch.remaining; // 1 stalk
+      const remLStart = ch.remaining + 1; // remL stalks
+      const remRStart = ch.remaining + 1 + remL; // remR stalks
+
+      const splitPose = new Array(49);
+      const remPose = new Array(49);
+
+      const leftCenterX = centerX - 1.28;
+      const rightCenterX = centerX + 1.28;
+
+      for (let i = 0; i < 49; i += 1) {
+        if (extractedSlots[i]) {
+          splitPose[i] = extractedSlots[i];
+          remPose[i] = extractedSlots[i];
+          continue;
+        }
+
+        if (i < survLeftCount) {
+          // Surviving Left heap
+          const lx = leftCenterX + (i - (leftN - 1) / 2) * 0.036;
+          splitPose[i] = { x: lx, y: 0.032 + (i % 3) * 0.022, z: activeZ, ry: -0.025 };
+          const grp4 = Math.floor(i / 4);
+          const inGrp = i % 4;
+          const totalGrpL = Math.max(1, survLeftCount / 4);
+          remPose[i] = {
+            x: leftCenterX + (grp4 - (totalGrpL - 1) / 2) * 0.22 + (inGrp - 1.5) * 0.034,
+            y: 0.032 + (inGrp % 2) * 0.022,
+            z: activeZ + 0.08,
+            ry: -0.012,
+          };
+        } else if (i < survLeftCount + survRightCount) {
+          // Surviving Right heap
+          const rLocal = i - survLeftCount;
+          const rx = rightCenterX + (rLocal - (rightN - 1) / 2) * 0.036;
+          splitPose[i] = { x: rx, y: 0.032 + (rLocal % 3) * 0.022, z: activeZ, ry: 0.025 };
+          const grp4 = Math.floor(rLocal / 4);
+          const inGrp = rLocal % 4;
+          const totalGrpR = Math.max(1, survRightCount / 4);
+          remPose[i] = {
+            x: rightCenterX + (grp4 - (totalGrpR - 1) / 2) * 0.22 + (inGrp - 1.5) * 0.034,
+            y: 0.032 + (inGrp % 2) * 0.022,
+            z: activeZ + 0.08,
+            ry: 0.012,
+          };
+        } else if (i === gwaeIdx) {
+          // Gwae-Il (掛一 = 1): placed distinctly between the two heaps
+          splitPose[i] = { x: centerX, y: 0.09, z: activeZ - 0.28, ry: 0.08 };
+          remPose[i] = { x: centerX - 0.24, y: 0.095, z: activeZ - 0.62, ry: Math.PI / 2 * 0.35 };
+        } else if (i >= remLStart && i < remRStart) {
+          // Left remainder (remL = 1..4)
+          const k = i - remLStart;
+          const heapIdx = survLeftCount + k;
+          splitPose[i] = {
+            x: leftCenterX + (heapIdx - (leftN - 1) / 2) * 0.036,
+            y: 0.04 + (k % 2) * 0.024,
+            z: activeZ,
+            ry: -0.03,
+          };
+          remPose[i] = {
+            x: centerX - 0.06 + k * 0.055,
+            y: 0.085,
+            z: activeZ - 0.62,
+            ry: -0.14,
+          };
+        } else {
+          // Right remainder (remR = 1..4)
+          const k = i - remRStart;
+          const heapIdx = survRightCount + k;
+          splitPose[i] = {
+            x: rightCenterX + (heapIdx - (rightN - 1) / 2) * 0.036,
+            y: 0.04 + (k % 2) * 0.024,
+            z: activeZ,
+            ry: 0.03,
+          };
+          remPose[i] = {
+            x: centerX + 0.2 + k * 0.055,
+            y: 0.085,
+            z: activeZ - 0.62,
+            ry: 0.14,
+          };
+        }
+      }
+
+      // Commit extracted stalks [ch.remaining .. activePool - 1] into tray[c]
+      const extCount = activePool - ch.remaining;
+      for (let e = 0; e < extCount; e += 1) {
+        const stalkIdx = ch.remaining + e;
+        extractedSlots[stalkIdx] = makeTrayPose(c, e, extCount);
+      }
+
+      const gatherPose = makeCenterGatherTargets(ch.remaining, extractedSlots);
+      changeSnaps.push({ splitPose, remPose, gatherPose });
+      activePool = ch.remaining;
+    }
+
+    // Final ÷4 packet pose: group the surviving (24, 28, 32, or 36) stalks into 6, 7, 8, or 9 neat bundles of 4!
+    const packetCount = Math.max(6, Math.min(9, Math.round(activePool / 4)));
+    const bundlePose = new Array(49);
+    const packetSpacing = packetCount >= 9 ? 0.44 : packetCount === 8 ? 0.48 : 0.54;
+    for (let i = 0; i < 49; i += 1) {
+      if (extractedSlots[i]) {
+        bundlePose[i] = extractedSlots[i];
+      } else {
+        const pIdx = Math.floor(i / 4);
+        const inP = i % 4;
+        const px = centerX + (pIdx - (packetCount - 1) / 2) * packetSpacing + (inP - 1.5) * 0.034;
+        bundlePose[i] = {
+          x: px,
+          y: 0.036 + (inP === 1 || inP === 2 ? 0.028 : 0),
+          z: activeZ + 0.05,
+          ry: 0,
+        };
+      }
+    }
+
+    return { initialGather, changeSnaps, bundlePose };
+  });
+
+  function formatYaoBarGlyph(val) {
+    if (val === 9) return '━━━ ○ ━━━';
+    if (val === 6) return '━━━ × ━━━';
+    if (val === 7) return '━━━━━━━━━';
+    return '━━━   ━━━';
+  }
+
+  function formatYaoLabel(val) {
+    if (isEn) {
+      if (val === 9) return '÷4=9 Old Yang ○';
+      if (val === 6) return '÷4=6 Old Yin ×';
+      if (val === 7) return '÷4=7 Young Yang';
+      return '÷4=8 Young Yin';
+    }
+    if (val === 9) return '÷4=9 노양○';
+    if (val === 6) return '÷4=6 노음×';
+    if (val === 7) return '÷4=7 소양';
+    return '÷4=8 소음';
+  }
+
+  const hexSummaryText = resultData.benTitle
+    ? `${resultData.benTitle}${
+        resultData.hasMoving && resultData.zhiTitle ? ` → ${resultData.zhiTitle}` : ''
+      }`
+    : lineValues.join(' · ');
+
+  // Build right-side Live 18-Change Tally Overlay (6효 top -> 1효 bottom)
+  const tallyEl = document.createElement('div');
+  tallyEl.className = 'liuyao-tally-overlay iching-tally-overlay';
+  tallyEl.setAttribute('data-stage-custom-overlay', 'iching-tally');
+
+  const rowsHtml = [5, 4, 3, 2, 1, 0]
+    .map((idx) => {
+      const d = linesData[idx];
+      const val = d.lineValue;
+      const isMoving = val === 6 || val === 9;
+      const lineLabel = isEn ? `L${idx + 1}` : `${idx + 1}효`;
+      const chainStr = d.changes.map((c) => c.remaining).join('→');
+      return `
+        <div class="liuyao-tally-row iching-tally-row${isMoving ? ' is-moving-line' : ''}" data-tally-line="${idx}">
+          <span class="tally-col-line">${lineLabel}</span>
+          <span class="tally-col-yao" data-tally-yao>${formatYaoBarGlyph(val)}</span>
+          <span class="tally-col-coins" data-tally-coins>${chainStr}</span>
+          <span class="tally-col-najia" data-tally-najia>${formatYaoLabel(val)}</span>
+        </div>
+      `;
+    })
+    .join('');
+
+  tallyEl.innerHTML = `
+    <div class="liuyao-tally-head">
+      <span class="liuyao-tally-title">${
+        isEn ? '50 STALKS · 18-CHANGE TALLY' : '대연 50책 · 18변 설시 기록'
+      }</span>
+      <div class="liuyao-tally-actions">
+        <button type="button" class="liuyao-tally-btn" data-tally-skip>${
+          isEn ? '⏭ Skip' : '⏭ 완료'
+        }</button>
+        <button type="button" class="liuyao-tally-btn" data-tally-replay>${
+          isEn ? '↻ Replay' : '↻ 재설시'
+        }</button>
+      </div>
+    </div>
+    <div class="liuyao-tally-body">${rowsHtml}</div>
+    <div class="liuyao-tally-foot" data-tally-foot></div>
+  `;
+
+  const rowEls = [0, 1, 2, 3, 4, 5].map((i) =>
+    tallyEl.querySelector(`[data-tally-line="${i}"]`)
+  );
+  const footEl = tallyEl.querySelector('[data-tally-foot]');
+  const skipBtn = tallyEl.querySelector('[data-tally-skip]');
+  const replayBtn = tallyEl.querySelector('[data-tally-replay]');
+
+  skipBtn?.addEventListener('click', (e) => {
+    e.stopPropagation();
+    stage.setPlaybackFrame(TOTAL_PLAYBACK_FRAMES);
+  });
+  replayBtn?.addEventListener('click', (e) => {
+    e.stopPropagation();
+    stage.setPlaybackFrame(0);
+  });
+
+  let lastHudSig = '';
+
+  function lerpPoses(poseA, poseB, rawT, arcLift = 0) {
+    const t = rawT * rawT * (3 - 2 * rawT);
+    const lift = arcLift > 0 ? Math.sin(t * Math.PI) * arcLift : 0;
+    for (let i = 0; i < 49; i += 1) {
+      const a = poseA[i];
+      const b = poseB[i];
+      const movedDist = Math.abs(a.z - b.z) + Math.abs(a.x - b.x);
+      const stalkLift = movedDist > 0.4 ? lift : 0;
+      const m = activeStalks[i];
+      m.position.set(
+        a.x + (b.x - a.x) * t,
+        a.y + (b.y - a.y) * t + stalkLift,
+        a.z + (b.z - a.z) * t
+      );
+      m.rotation.y = a.ry + (b.ry - a.ry) * t;
     }
   }
 
-  const targetLeftX = -3.25;
-  const targetRightX = -1.05;
-  leftGroup.position.x = -2.15;
-  rightGroup.position.x = -2.15;
-  rootGroup.add(leftGroup, rightGroup);
+  function applyFrame(frame) {
+    const clamped = Math.min(frame, TOTAL_PLAYBACK_FRAMES);
+    const isAllComplete = clamped >= TOTAL_PLAYBACK_FRAMES;
+    const lineIdx = isAllComplete ? 5 : Math.min(5, Math.floor(clamped / LINE_STRIDE));
+    const localLineFrame = isAllComplete ? LINE_STRIDE : clamped - lineIdx * LINE_STRIDE;
 
-  const yangMat = createEngravedMaterial('', { preset: 'bamboo', borderShape: 'none' });
-  const movingYangMat = createEngravedMaterial('○ 九', { preset: 'crimson', borderShape: 'none', fontSize: 120 });
-  const movingYinMat = createEngravedMaterial('× 六', { preset: 'obsidian', borderShape: 'none', fontSize: 120 });
+    const kf = lineKeyframes[lineIdx];
+    const d = linesData[lineIdx];
 
-  lineValues.forEach((val, idx) => {
-    const zPos = 2.0 - idx * 0.8;
-    const isYang = val === 7 || val === 9;
-    const isMoving = val === 6 || val === 9;
-    const barMat = val === 9 ? movingYangMat : val === 6 ? movingYinMat : yangMat;
+    let activeChangeIdx = 2;
+    let isBundlePhase = false;
 
-    if (isYang) {
-      const bar = new THREE.Mesh(new THREE.BoxGeometry(2.7, 0.16, 0.32), barMat);
-      bar.position.set(2.15, 0.09, zPos);
-      bar.castShadow = true;
-      rootGroup.add(bar);
+    if (localLineFrame >= CHANGE_FRAMES * 3) {
+      isBundlePhase = true;
+      const bT = Math.min(1, (localLineFrame - CHANGE_FRAMES * 3) / Math.max(1, BUNDLE_HOLD_FRAMES * 0.55));
+      lerpPoses(kf.changeSnaps[2].gatherPose, kf.bundlePose, bT, 0.05);
     } else {
-      const segGeo = new THREE.BoxGeometry(1.12, 0.16, 0.32);
-      const segL = new THREE.Mesh(segGeo, barMat);
-      const segR = new THREE.Mesh(segGeo, barMat);
-      segL.position.set(2.15 - 0.79, 0.09, zPos);
-      segR.position.set(2.15 + 0.79, 0.09, zPos);
-      segL.castShadow = true;
-      segR.castShadow = true;
-      rootGroup.add(segL, segR);
+      activeChangeIdx = Math.floor(localLineFrame / CHANGE_FRAMES);
+      const cFrame = localLineFrame - activeChangeIdx * CHANGE_FRAMES;
+      const prevPose =
+        activeChangeIdx === 0
+          ? kf.initialGather
+          : kf.changeSnaps[activeChangeIdx - 1].gatherPose;
+      const snap = kf.changeSnaps[activeChangeIdx];
+
+      if (cFrame < 7) {
+        lerpPoses(prevPose, snap.splitPose, cFrame / 7, 0.07);
+      } else if (cFrame < 15) {
+        lerpPoses(snap.splitPose, snap.remPose, (cFrame - 7) / 8, 0.05);
+      } else {
+        lerpPoses(snap.remPose, snap.gatherPose, (cFrame - 15) / 7, 0.14);
+      }
     }
 
-    if (isMoving) {
-      const marker = new THREE.Mesh(
-        new THREE.CylinderGeometry(0.14, 0.14, 0.18, 16),
-        val === 9 ? movingYangMat : movingYinMat
-      );
-      marker.position.set(3.82, 0.1, zPos);
-      rootGroup.add(marker);
-    }
-  });
+    const settledCount = isAllComplete ? 6 : isBundlePhase ? lineIdx + 1 : lineIdx;
+    const hudSig = `${lineIdx}:${activeChangeIdx}:${isBundlePhase ? 1 : 0}:${isAllComplete ? 1 : 0}`;
+    if (hudSig !== lastHudSig) {
+      lastHudSig = hudSig;
 
-  const onTick = (frame) => {
-    if (frame <= 50) {
-      const t = 1 - Math.pow(1 - frame / 50, 3);
-      leftGroup.position.x = -2.15 + (targetLeftX - -2.15) * t;
-      rightGroup.position.x = -2.15 + (targetRightX - -2.15) * t;
-    }
-  };
+      rowEls.forEach((rowEl, idx) => {
+        if (!rowEl) return;
+        const landed = idx < settledCount;
+        const castingNow = !landed && idx === lineIdx;
+        const justLanded = landed && idx === lineIdx && !isAllComplete;
+        rowEl.classList.toggle('is-landed', landed);
+        rowEl.classList.toggle('is-casting', castingNow);
+        rowEl.classList.toggle('is-just-landed', justLanded);
+        if (castingNow) {
+          const ch = d.changes[activeChangeIdx];
+          rowEl.setAttribute(
+            'data-casting-progress',
+            isEn
+              ? `Ch.${activeChangeIdx + 1}/3: L${ch.left}·1·R${ch.right} → ${ch.remaining}`
+              : `제${activeChangeIdx + 1}변: 좌${ch.left}·괘1·우${ch.right} → ${ch.remaining}책`
+          );
+        } else {
+          rowEl.removeAttribute('data-casting-progress');
+        }
+      });
 
-  const hexSummary = resultData.benTitle
-    ? `${resultData.benTitle}${resultData.zhiTitle ? ` → ${resultData.zhiTitle}` : ''} · `
-    : '';
+      if (skipBtn) {
+        skipBtn.hidden = isAllComplete;
+      }
+
+      if (footEl) {
+        if (isAllComplete) {
+          footEl.textContent = resultData.ruleShortKo && !isEn
+            ? `${hexSummaryText} · ${resultData.ruleShortKo}`
+            : hexSummaryText;
+          footEl.classList.add('is-complete');
+        } else {
+          footEl.classList.remove('is-complete');
+          const stepGlobal = lineIdx * 3 + activeChangeIdx + 1;
+          footEl.textContent = isEn
+            ? `Change ${stepGlobal}/18 · Line ${lineIdx + 1}/6 (${settledCount}/6 lines)...`
+            : `18변 중 제 ${stepGlobal}변 · ${lineIdx + 1}효 설시 중 (${settledCount}/6효 확정)...`;
+        }
+      }
+
+      const ch = d.changes[activeChangeIdx];
+      if (isAllComplete) {
+        stage.setHudText(
+          isEn
+            ? `50 YARROW STALKS · 18 CHANGES COMPLETE · ${hexSummaryText} · [ ${lineValues.join(' · ')} ]`
+            : `대연 50책 18변 설시 완료 · ${hexSummaryText} · 육효 [ ${lineValues.join(' · ')} ]`
+        );
+      } else if (isBundlePhase) {
+        stage.setHudText(
+          isEn
+            ? `LINE ${lineIdx + 1}/6 LOCKED: ${d.finalStalks} STALKS ÷ 4 = ${d.lineValue} (${formatYaoLabel(d.lineValue)})`
+            : `${lineIdx + 1}효 사영 확정: 잔여 ${d.finalStalks}책 ÷ 4 = ${d.lineValue} (${formatYaoLabel(d.lineValue)})`
+        );
+      } else {
+        const globalChange = lineIdx * 3 + activeChangeIdx + 1;
+        stage.setHudText(
+          isEn
+            ? `CHANGE ${globalChange}/18 (L${lineIdx + 1}·C${activeChangeIdx + 1}): ${ch.poolBefore} → L${ch.left} + 1 + R${ch.right} · Extract ${ch.extracted} → ${ch.remaining} Left`
+            : `제 ${globalChange}/18변 (${lineIdx + 1}효 ${activeChangeIdx + 1}변): ${ch.poolBefore}책 → 좌${ch.left}·괘1·우${ch.right} · 귀기 -${ch.extracted} = ${ch.remaining}책`
+        );
+      }
+    }
+  }
+
   stage.setSceneContent({
     staticObjects: [rootGroup],
-    onTick,
-    hudText: `I CHING 50 YARROW STALKS (L:${leftHeapCount}/R:${rightHeapCount}) · ${hexSummary}LINES [ ${lineValues.join(' · ')} ]`,
+    meshesWithTrajectories: [],
+    onTick: applyFrame,
+    hudText: '',
   });
+  container.appendChild(tallyEl);
+  applyFrame(0);
 }
 
 /* ==========================================================================
@@ -1407,6 +1875,744 @@ export function rollLiuyaoCoins(arg1, arg2, arg3) {
     hudText: '',
   });
   // Re-append tallyEl since setSceneContent clears custom overlays
+  container.appendChild(tallyEl);
+  applyFrame(0);
+}
+
+/* ==========================================================================
+   6. MEI HUA YI SHU — PRE-HEAVEN BAGUA LUOPAN + SONG COUNTING-ROD ABACUS
+      (梅花易數 · 伏羲先天八卦 羅經 圓盤 + 宋代 算木 籌算盤)
+   ========================================================================== */
+
+// Authentic Fuxi Pre-Heaven Bagua (先天八卦) clockwise circular order starting at South (-Z top gate):
+// South 乾(1) -> SW 巽(5) -> West 坎(6) -> NW 艮(7) -> North 坤(8) -> NE 震(4) -> East 離(3) -> SE 兌(2)
+const XIANTIAN_COMPASS_RING = [
+  { num: 1, hanja: '乾', ko: '건', en: 'Qian', numeralHanja: '一', bits: [1, 1, 1], dir: '南' },
+  { num: 5, hanja: '巽', ko: '손', en: 'Xun', numeralHanja: '五', bits: [0, 1, 1], dir: '西南' },
+  { num: 6, hanja: '坎', ko: '감', en: 'Kan', numeralHanja: '六', bits: [0, 1, 0], dir: '西' },
+  { num: 7, hanja: '艮', ko: '간', en: 'Gen', numeralHanja: '七', bits: [0, 0, 1], dir: '西北' },
+  { num: 8, hanja: '坤', ko: '곤', en: 'Kun', numeralHanja: '八', bits: [0, 0, 0], dir: '北' },
+  { num: 4, hanja: '震', ko: '진', en: 'Zhen', numeralHanja: '四', bits: [1, 0, 0], dir: '東北' },
+  { num: 3, hanja: '離', ko: '리', en: 'Li', numeralHanja: '三', bits: [1, 0, 1], dir: '東' },
+  { num: 2, hanja: '兌', ko: '태', en: 'Dui', numeralHanja: '二', bits: [1, 1, 0], dir: '東南' },
+];
+
+function createLuopanBaguaDialMaterial({ isInner = false, activeXiantian = 1 } = {}) {
+  const size = 1024;
+  const cx = size / 2;
+  const cy = size / 2;
+
+  const colorCanvas = document.createElement('canvas');
+  colorCanvas.width = size;
+  colorCanvas.height = size;
+  const ctx = colorCanvas.getContext('2d');
+
+  const bumpCanvas = document.createElement('canvas');
+  bumpCanvas.width = size;
+  bumpCanvas.height = size;
+  const bctx = bumpCanvas.getContext('2d');
+
+  // Base lacquer / aged brass background
+  const bgColor = isInner ? '#231F1D' : '#CDB06A';
+  const inkColor = isInner ? '#EFE3C2' : '#1E160B';
+  const accentCrimson = isInner ? '#E05A47' : '#8F1D14';
+  const ringStroke = isInner ? '#B89B58' : '#4E3A18';
+
+  ctx.fillStyle = bgColor;
+  ctx.fillRect(0, 0, size, size);
+  bctx.fillStyle = '#808080';
+  bctx.fillRect(0, 0, size, size);
+
+  // Concentric compass degree rings
+  const outerR = 492;
+  const bandOuterR = 468;
+  const bandInnerR = isInner ? 250 : 308;
+
+  [outerR, bandOuterR, (bandOuterR + bandInnerR) * 0.52, bandInnerR].forEach((r, idx) => {
+    ctx.beginPath();
+    ctx.arc(cx, cy, r, 0, Math.PI * 2);
+    ctx.lineWidth = idx === 0 ? 8 : 3.5;
+    ctx.strokeStyle = ringStroke;
+    ctx.stroke();
+
+    bctx.beginPath();
+    bctx.arc(cx, cy, r, 0, Math.PI * 2);
+    bctx.lineWidth = idx === 0 ? 9 : 4;
+    bctx.strokeStyle = idx === 0 ? '#D8D8D8' : '#404040';
+    bctx.stroke();
+  });
+
+  // 24-Mountain degree ticks around outer rim
+  for (let t = 0; t < 72; t += 1) {
+    const ang = -Math.PI / 2 + (t * Math.PI * 2) / 72;
+    const r0 = t % 3 === 0 ? bandOuterR : outerR - 14;
+    ctx.beginPath();
+    ctx.moveTo(cx + Math.cos(ang) * r0, cy + Math.sin(ang) * r0);
+    ctx.lineTo(cx + Math.cos(ang) * outerR, cy + Math.sin(ang) * outerR);
+    ctx.lineWidth = t % 9 === 0 ? 4 : 2;
+    ctx.strokeStyle = ringStroke;
+    ctx.stroke();
+  }
+
+  // 8 Pre-Heaven Bagua sectors
+  XIANTIAN_COMPASS_RING.forEach((trig, idx) => {
+    const centerAng = -Math.PI / 2 + idx * (Math.PI / 4);
+    const sepAng = centerAng - Math.PI / 8;
+    const isSelected = trig.num === activeXiantian;
+
+    // Highlight active sector subtly so when the wheel locks under the meridian needle it gleams
+    if (isSelected) {
+      ctx.save();
+      ctx.beginPath();
+      ctx.arc(cx, cy, bandOuterR - 2, centerAng - Math.PI / 8 + 0.015, centerAng + Math.PI / 8 - 0.015);
+      ctx.arc(cx, cy, bandInnerR + 2, centerAng + Math.PI / 8 - 0.015, centerAng - Math.PI / 8 + 0.015, true);
+      ctx.closePath();
+      ctx.fillStyle = isInner ? 'rgba(185, 52, 38, 0.34)' : 'rgba(158, 36, 27, 0.18)';
+      ctx.fill();
+      ctx.restore();
+    }
+
+    // Radial divider line
+    ctx.beginPath();
+    ctx.moveTo(cx + Math.cos(sepAng) * bandInnerR, cy + Math.sin(sepAng) * bandInnerR);
+    ctx.lineTo(cx + Math.cos(sepAng) * bandOuterR, cy + Math.sin(sepAng) * bandOuterR);
+    ctx.lineWidth = 3;
+    ctx.strokeStyle = ringStroke;
+    ctx.stroke();
+
+    // Draw Hanja + Xiantian Number + 3-bar Trigram glyph oriented radially outward
+    [
+      { target: ctx, color: isSelected ? accentCrimson : inkColor, subColor: ringStroke },
+      { target: bctx, color: '#EFEFEF', subColor: '#C8C8C8' },
+    ].forEach(({ target, color, subColor }) => {
+      target.save();
+      target.translate(cx, cy);
+      target.rotate(centerAng + Math.PI / 2);
+
+      // Hanja & Pre-Heaven Numeral near outer band
+      target.fillStyle = color;
+      target.textAlign = 'center';
+      target.textBaseline = 'middle';
+      target.font = isInner
+        ? '700 54px "Noto Serif KR", "Batang", serif'
+        : '700 58px "Noto Serif KR", "Batang", serif';
+      target.fillText(`${trig.hanja}${trig.num}`, 0, -(bandOuterR - 46));
+
+      // 3-bar Trigram lines (bits[2] top/outer -> bits[0] bottom/inner, traditional Bagua inward base)
+      const barWidth = isInner ? 76 : 92;
+      const barThick = isInner ? 10 : 11;
+      const barBaseR = isInner ? bandInnerR + 36 : bandInnerR + 40;
+      const barStep = isInner ? 20 : 22;
+
+      for (let b = 0; b < 3; b += 1) {
+        const y = -(barBaseR + b * barStep);
+        const isYang = trig.bits[b] === 1;
+        target.fillStyle = b === 0 ? subColor : color;
+        target.fillStyle = color;
+        if (isYang) {
+          target.fillRect(-barWidth / 2, y - barThick / 2, barWidth, barThick);
+        } else {
+          const seg = barWidth * 0.41;
+          target.fillRect(-barWidth / 2, y - barThick / 2, seg, barThick);
+          target.fillRect(barWidth / 2 - seg, y - barThick / 2, seg, barThick);
+        }
+      }
+
+      target.restore();
+    });
+  });
+
+  const mapTex = new THREE.CanvasTexture(colorCanvas);
+  mapTex.anisotropy = 4;
+  const bumpTex = new THREE.CanvasTexture(bumpCanvas);
+  bumpTex.anisotropy = 4;
+
+  return new THREE.MeshStandardMaterial({
+    map: mapTex,
+    bumpMap: bumpTex,
+    bumpScale: 0.035,
+    roughness: isInner ? 0.44 : 0.36,
+    metalness: isInner ? 0.22 : 0.58,
+  });
+}
+
+function createCentralSixYaoDialMaterial(activeMovingLine = 1) {
+  const size = 512;
+  const cx = 256;
+  const cy = 256;
+  const canvas = document.createElement('canvas');
+  canvas.width = size;
+  canvas.height = size;
+  const ctx = canvas.getContext('2d');
+
+  ctx.fillStyle = '#F3EEE2';
+  ctx.fillRect(0, 0, size, size);
+
+  ctx.beginPath();
+  ctx.arc(cx, cy, 240, 0, Math.PI * 2);
+  ctx.lineWidth = 8;
+  ctx.strokeStyle = '#7A5D29';
+  ctx.stroke();
+
+  const labels = ['初1', '二2', '三3', '四4', '五5', '上6'];
+  labels.forEach((lbl, idx) => {
+    const ang = -Math.PI / 2 + idx * (Math.PI / 3);
+    const sep = ang - Math.PI / 6;
+    const isHit = idx + 1 === activeMovingLine;
+
+    if (isHit) {
+      ctx.beginPath();
+      ctx.moveTo(cx, cy);
+      ctx.arc(cx, cy, 234, ang - Math.PI / 6, ang + Math.PI / 6);
+      ctx.closePath();
+      ctx.fillStyle = 'rgba(158, 36, 27, 0.18)';
+      ctx.fill();
+    }
+
+    ctx.beginPath();
+    ctx.moveTo(cx + Math.cos(sep) * 68, cy + Math.sin(sep) * 68);
+    ctx.lineTo(cx + Math.cos(sep) * 236, cy + Math.sin(sep) * 236);
+    ctx.lineWidth = 2.5;
+    ctx.strokeStyle = '#9C834F';
+    ctx.stroke();
+
+    ctx.save();
+    ctx.translate(cx, cy);
+    ctx.rotate(ang + Math.PI / 2);
+    ctx.fillStyle = isHit ? '#9E241B' : '#1F1912';
+    ctx.font = '700 40px "Noto Serif KR", "JetBrains Mono", serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(lbl, 0, -168);
+    ctx.restore();
+  });
+
+  // Center Taiji medallion ring
+  ctx.beginPath();
+  ctx.arc(cx, cy, 66, 0, Math.PI * 2);
+  ctx.fillStyle = '#231D18';
+  ctx.fill();
+  ctx.lineWidth = 4;
+  ctx.strokeStyle = '#C9A959';
+  ctx.stroke();
+
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.anisotropy = 4;
+  return new THREE.MeshStandardMaterial({
+    map: tex,
+    roughness: 0.42,
+    metalness: 0.18,
+  });
+}
+
+/**
+ * Builds authentic Song-dynasty Counting Rods (算木 / 籌算: alternating 縱式 vertical & 橫式 horizontal digits)
+ * for a positive integer inside a compartment of width ~2.1 and depth ~0.62.
+ */
+function buildSongCountingRodDigits(value, rodGeometry, yangRodMat, fiveRodMat, zeroRingMat) {
+  const group = new THREE.Group();
+  const safeInt = Math.max(0, Math.floor(Math.abs(Number(value) || 0)));
+  // Cap visual digits to last 4 places if user typed an astronomical number so rods stay crisp
+  const displayNum = safeInt > 9999 ? safeInt % 10000 : safeInt;
+  const digits = String(displayNum).split('').map(Number);
+  const numCols = digits.length;
+  const colSpacing = numCols >= 4 ? 0.46 : numCols === 3 ? 0.56 : 0.66;
+
+  digits.forEach((digit, dIdx) => {
+    // placeIndex from right: 0 = units (縱 vertical), 1 = tens (橫 horizontal), 2 = hundreds (縱), 3 = thousands (橫)
+    const placeFromRight = numCols - 1 - dIdx;
+    const isVerticalForm = placeFromRight % 2 === 0;
+    const colX = (dIdx - (numCols - 1) / 2) * colSpacing;
+
+    if (digit === 0) {
+      const zeroRing = new THREE.Mesh(
+        new THREE.TorusGeometry(0.11, 0.018, 10, 24),
+        zeroRingMat
+      );
+      zeroRing.rotation.x = Math.PI / 2;
+      zeroRing.position.set(colX, 0.025, 0);
+      group.add(zeroRing);
+      return;
+    }
+
+    const hasFiveBar = digit >= 6;
+    const unitBars = digit >= 6 ? digit - 5 : digit;
+
+    if (isVerticalForm) {
+      // 縱式: 1..5 vertical rods along Z; if 6..9, 1 horizontal five-rod at back (-Z) + 1..4 vertical rods in front
+      const zOffset = hasFiveBar ? 0.07 : 0;
+      const vLenScale = hasFiveBar ? 0.72 : 0.92;
+      if (hasFiveBar) {
+        const topRod = new THREE.Mesh(rodGeometry, fiveRodMat);
+        topRod.scale.set(1, 1, 0.78);
+        topRod.rotation.y = Math.PI / 2;
+        topRod.position.set(colX, 0.032, -0.17);
+        topRod.castShadow = true;
+        group.add(topRod);
+      }
+      for (let k = 0; k < unitBars; k += 1) {
+        const r = new THREE.Mesh(rodGeometry, yangRodMat);
+        r.scale.set(1, 1, vLenScale);
+        r.position.set(colX + (k - (unitBars - 1) / 2) * 0.056, 0.03, zOffset);
+        r.castShadow = true;
+        group.add(r);
+      }
+    } else {
+      // 橫式: 1..5 horizontal rods stacked along Z; if 6..9, 1 vertical five-rod at back + 1..4 horizontal rods in front
+      if (hasFiveBar) {
+        const topRod = new THREE.Mesh(rodGeometry, fiveRodMat);
+        topRod.scale.set(1, 1, 0.46);
+        topRod.position.set(colX, 0.034, -0.14);
+        topRod.castShadow = true;
+        group.add(topRod);
+      }
+      const zBase = hasFiveBar ? 0.03 : -0.09;
+      for (let k = 0; k < unitBars; k += 1) {
+        const r = new THREE.Mesh(rodGeometry, yangRodMat);
+        r.scale.set(1, 1, 0.78);
+        r.rotation.y = Math.PI / 2;
+        r.position.set(
+          colX,
+          0.03,
+          zBase + (k - (unitBars - 1) / 2) * 0.056 + (hasFiveBar ? 0.07 : 0.09)
+        );
+        r.castShadow = true;
+        group.add(r);
+      }
+    }
+  });
+
+  return group;
+}
+
+export function spinMeihuaLuopan(arg1, arg2, arg3) {
+  const { container, resultData } = resolveContainerAndArgs(arg1, arg2, arg3);
+  const stage = ensure3DStage(container);
+  if (!stage) return;
+
+  const isEn = resultData.lang === 'en';
+  const upperSum = Number(resultData.upperSum ?? 18);
+  const lowerSum = Number(resultData.lowerSum ?? 25);
+  const movingSum = Number(resultData.movingSum ?? 25);
+  const upperXiantian = Number(resultData.upperXiantian ?? (upperSum % 8 || 8));
+  const lowerXiantian = Number(resultData.lowerXiantian ?? (lowerSum % 8 || 8));
+  const movingLine = Number(resultData.movingLine ?? (movingSum % 6 || 6));
+
+  const rootGroup = new THREE.Group();
+
+  /* ------------------------------------------------------------------------
+     A. LEFT-CENTER: ROTATING PRE-HEAVEN BAGUA LUOPAN (先天八卦 羅經 圓盤)
+     ------------------------------------------------------------------------ */
+  const luopanGroup = new THREE.Group();
+  luopanGroup.position.set(-2.32, 0, -0.08);
+  rootGroup.add(luopanGroup);
+
+  const lacquerDarkMat = new THREE.MeshStandardMaterial({
+    color: 0x221b17,
+    roughness: 0.46,
+    metalness: 0.14,
+  });
+  const brassRimMat = new THREE.MeshStandardMaterial({
+    color: 0xb69344,
+    roughness: 0.34,
+    metalness: 0.72,
+  });
+  const crimsonPointerMat = new THREE.MeshStandardMaterial({
+    color: 0xa62319,
+    roughness: 0.38,
+    metalness: 0.18,
+  });
+
+  // Square Earth Plate (地盤 方盤 — 天圓地方)
+  const earthPlate = new THREE.Mesh(new THREE.BoxGeometry(3.96, 0.12, 3.96), lacquerDarkMat);
+  earthPlate.position.y = 0.06;
+  earthPlate.castShadow = true;
+  earthPlate.receiveShadow = true;
+  luopanGroup.add(earthPlate);
+
+  // Brass outer bezel ring on Earth Plate
+  const bezelTorus = new THREE.Mesh(new THREE.TorusGeometry(1.83, 0.038, 12, 64), brassRimMat);
+  bezelTorus.rotation.x = Math.PI / 2;
+  bezelTorus.position.y = 0.13;
+  luopanGroup.add(bezelTorus);
+
+  // Crimson Meridian Index Gate at South/Top (-Z) so the locked Upper & Lower Trigrams align vertically!
+  const meridianGate = new THREE.Mesh(new THREE.ConeGeometry(0.13, 0.34, 4), crimsonPointerMat);
+  meridianGate.rotation.x = Math.PI / 2;
+  meridianGate.rotation.z = Math.PI / 4;
+  meridianGate.position.set(0, 0.24, -1.92);
+  meridianGate.castShadow = true;
+  const meridianLine = new THREE.Mesh(new THREE.BoxGeometry(0.032, 0.02, 0.72), crimsonPointerMat);
+  meridianLine.position.set(0, 0.285, -1.48);
+  luopanGroup.add(meridianGate, meridianLine);
+
+  // Outer Rotating Ring (외반 · 상괘 8제): radius 1.79
+  const outerDialMat = createLuopanBaguaDialMaterial({
+    isInner: false,
+    activeXiantian: upperXiantian,
+  });
+  const outerWheel = new THREE.Mesh(
+    new THREE.CylinderGeometry(1.79, 1.81, 0.14, 64),
+    [brassRimMat, outerDialMat, lacquerDarkMat]
+  );
+  outerWheel.position.y = 0.15;
+  outerWheel.castShadow = true;
+  outerWheel.receiveShadow = true;
+  luopanGroup.add(outerWheel);
+
+  // Inner Counter-Rotating Ring (내반 · 하괘 8제): radius 1.18
+  const innerDialMat = createLuopanBaguaDialMaterial({
+    isInner: true,
+    activeXiantian: lowerXiantian,
+  });
+  const innerWheel = new THREE.Mesh(
+    new THREE.CylinderGeometry(1.18, 1.21, 0.18, 64),
+    [brassRimMat, innerDialMat, lacquerDarkMat]
+  );
+  innerWheel.position.y = 0.21;
+  innerWheel.castShadow = true;
+  innerWheel.receiveShadow = true;
+  luopanGroup.add(innerWheel);
+
+  // Central Heaven Pool (천지 · 6효 동효반 + 지남침): fixed dial + spinning needle
+  const centerPoolMat = createCentralSixYaoDialMaterial(movingLine);
+  const centerPool = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.58, 0.6, 0.22, 48),
+    [brassRimMat, centerPoolMat, lacquerDarkMat]
+  );
+  centerPool.position.y = 0.24;
+  // Rotate +PI/2 so canvas top (-PI/2 = 初1) sits at local -Z (0, -r)
+  centerPool.rotation.y = Math.PI / 2;
+  luopanGroup.add(centerPool);
+
+  // Magnetic Divination Needle (천지 동효 지남침 — vermilion tip points to movingLine 1..6)
+  const needleGroup = new THREE.Group();
+  needleGroup.position.y = 0.37;
+  const needleTip = new THREE.Mesh(new THREE.ConeGeometry(0.055, 0.46, 12), crimsonPointerMat);
+  needleTip.rotation.x = -Math.PI / 2;
+  needleTip.position.z = -0.22;
+  needleTip.castShadow = true;
+  const needleTail = new THREE.Mesh(new THREE.ConeGeometry(0.042, 0.34, 12), brassRimMat);
+  needleTail.rotation.x = Math.PI / 2;
+  needleTail.position.z = 0.16;
+  const needleCap = new THREE.Mesh(new THREE.CylinderGeometry(0.075, 0.075, 0.06, 20), brassRimMat);
+  needleGroup.add(needleTip, needleTail, needleCap);
+  luopanGroup.add(needleGroup);
+
+  // Exact target Y-rotations verified against Three.js CylinderGeometry top-cap UV:
+  // Sector idx k (drawn clockwise at -PI/2 + k*PI/4) lands at (x=0, z=-R) when rotation.y = PI/2 + k*(PI/4).
+  const upperSectorIdx = Math.max(
+    0,
+    XIANTIAN_COMPASS_RING.findIndex((t) => t.num === upperXiantian)
+  );
+  const lowerSectorIdx = Math.max(
+    0,
+    XIANTIAN_COMPASS_RING.findIndex((t) => t.num === lowerXiantian)
+  );
+  const outerTargetY = Math.PI / 2 + upperSectorIdx * (Math.PI / 4);
+  const innerTargetY = Math.PI / 2 + lowerSectorIdx * (Math.PI / 4);
+  const outerStartY = outerTargetY - Math.PI * 3.5; // +1.75 clockwise revolutions into lock
+  const innerStartY = innerTargetY + Math.PI * 4.0; // -2.0 counter-revolutions into lock
+
+  const needleSectorIdx = Math.max(0, Math.min(5, movingLine - 1));
+  const needleTargetY = -needleSectorIdx * (Math.PI / 3);
+  const needleStartY = needleTargetY + Math.PI * 6.0;
+
+  /* ------------------------------------------------------------------------
+     B. FRONT-RIGHT: SONG-DYNASTY COUNTING-ROD ABACUS (算木 籌算盤)
+     ------------------------------------------------------------------------ */
+  const abacusGroup = new THREE.Group();
+  abacusGroup.position.set(1.02, 0, 1.08);
+  rootGroup.add(abacusGroup);
+
+  const boardWoodMat = new THREE.MeshStandardMaterial({
+    color: 0xd7c190,
+    roughness: 0.66,
+    metalness: 0.03,
+  });
+  const boardBase = new THREE.Mesh(new THREE.BoxGeometry(2.58, 0.1, 2.34), boardWoodMat);
+  boardBase.position.y = 0.05;
+  boardBase.castShadow = true;
+  boardBase.receiveShadow = true;
+  abacusGroup.add(boardBase);
+
+  // Frame rails + 2 horizontal compartment dividers (3 rows: 상괘수 / 하괘수 / 동효수)
+  const frameBars = [
+    { size: [2.62, 0.15, 0.07], pos: [0, 0.075, -1.16] },
+    { size: [2.62, 0.15, 0.07], pos: [0, 0.075, 1.16] },
+    { size: [0.07, 0.15, 2.38], pos: [-1.28, 0.075, 0] },
+    { size: [0.07, 0.15, 2.38], pos: [1.28, 0.075, 0] },
+    { size: [2.52, 0.125, 0.035], pos: [0, 0.064, -0.38] },
+    { size: [2.52, 0.125, 0.035], pos: [0, 0.064, 0.38] },
+  ];
+  frameBars.forEach(({ size, pos }) => {
+    const bar = new THREE.Mesh(new THREE.BoxGeometry(...size), lacquerDarkMat);
+    bar.position.set(...pos);
+    bar.castShadow = true;
+    abacusGroup.add(bar);
+  });
+
+  // Engraved left-margin seal plaques for the 3 rows (上 · 下 · 動)
+  ['上', '下', '動'].forEach((kanji, rIdx) => {
+    const tagMat = createEngravedMaterial(kanji, {
+      preset: rIdx === 2 ? 'crimson' : 'darkwood',
+      fontSize: 250,
+      borderShape: 'square',
+    });
+    const plaque = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.03, 0.52), tagMat);
+    plaque.position.set(-1.02, 0.112, -0.76 + rIdx * 0.76);
+    abacusGroup.add(plaque);
+  });
+
+  const rodGeo = new THREE.BoxGeometry(0.034, 0.032, 0.48);
+  const bambooRodMat = new THREE.MeshStandardMaterial({
+    color: 0x8f2219,
+    roughness: 0.45,
+    metalness: 0.06,
+  });
+  const fiveRodMat = new THREE.MeshStandardMaterial({
+    color: 0x221b17,
+    roughness: 0.42,
+    metalness: 0.12,
+  });
+
+  const rodRowValues = [upperSum, lowerSum, movingSum];
+  const rodRowGroups = rodRowValues.map((val, rIdx) => {
+    const g = buildSongCountingRodDigits(val, rodGeo, bambooRodMat, fiveRodMat, brassRimMat);
+    g.position.set(0.14, 0.1, -0.76 + rIdx * 0.76);
+    abacusGroup.add(g);
+    return g;
+  });
+
+  /* ------------------------------------------------------------------------
+     C. RIGHT-SIDE LIVE MEIHUA TALLY SHEET OVERLAY (선천기괘 · 본/호/변괘 기록)
+     ------------------------------------------------------------------------ */
+  const uTrig = resultData.upperTrigram || { ko: '건', hanja: '乾', en: 'Qian', symbol: '☰' };
+  const lTrig = resultData.lowerTrigram || { ko: '곤', hanja: '坤', en: 'Kun', symbol: '☷' };
+  const origHex = resultData.origHex || {};
+  const mutualHex = resultData.mutualHex || {};
+  const changedHex = resultData.changedHex || {};
+
+  const modeLabel = isEn
+    ? resultData.mode === 'numbers'
+      ? 'NUMBERS'
+      : resultData.mode === 'seed'
+      ? 'SEED'
+      : 'SOLAR TIME'
+    : resultData.mode === 'numbers'
+    ? '수리 지정'
+    : resultData.mode === 'seed'
+    ? '시드 난수'
+    : '년월일시';
+
+  const meihuaRows = [
+    {
+      key: isEn ? 'UPR' : '상괘',
+      formula: `${upperSum} ÷ 8 → ${upperXiantian}`,
+      detail: isEn
+        ? `${uTrig.symbol || ''} ${uTrig.en || uTrig.hanja}(${uTrig.hanja})`
+        : `${uTrig.symbol || ''} ${uTrig.ko}(${uTrig.hanja}·${uTrig.element || ''})`,
+      highlight: false,
+    },
+    {
+      key: isEn ? 'LWR' : '하괘',
+      formula: `${lowerSum} ÷ 8 → ${lowerXiantian}`,
+      detail: isEn
+        ? `${lTrig.symbol || ''} ${lTrig.en || lTrig.hanja}(${lTrig.hanja})`
+        : `${lTrig.symbol || ''} ${lTrig.ko}(${lTrig.hanja}·${lTrig.element || ''})`,
+      highlight: false,
+    },
+    {
+      key: isEn ? 'MOV' : '동효',
+      formula: `${movingSum} ÷ 6 → ${movingLine}`,
+      detail: isEn ? `Line ${movingLine} Moving` : `제 ${movingLine}효 동(動)`,
+      highlight: true,
+    },
+    {
+      key: isEn ? 'BEN' : '본괘',
+      formula: origHex.num ? `#${origHex.num} ${origHex.symbol || ''}` : `${uTrig.symbol || ''}${lTrig.symbol || ''}`,
+      detail: origHex.name ? `${origHex.name}(${origHex.hanja || ''})` : '-',
+      highlight: false,
+    },
+    {
+      key: isEn ? 'HU' : '호괘',
+      formula: mutualHex.num ? `#${mutualHex.num} ${mutualHex.symbol || ''}` : '2-3-4/3-4-5',
+      detail: mutualHex.name ? `${mutualHex.name}(${mutualHex.hanja || ''})` : '-',
+      highlight: false,
+    },
+    {
+      key: isEn ? 'BIAN' : '변괘',
+      formula: changedHex.num ? `#${changedHex.num} ${changedHex.symbol || ''}` : `L${movingLine}→`,
+      detail: changedHex.name ? `${changedHex.name}(${changedHex.hanja || ''})` : '-',
+      highlight: true,
+    },
+  ];
+
+  const tallyEl = document.createElement('div');
+  tallyEl.className = 'liuyao-tally-overlay meihua-tally-overlay';
+  tallyEl.setAttribute('data-stage-custom-overlay', 'meihua-tally');
+
+  const rowsHtml = meihuaRows
+    .map(
+      (r, idx) => `
+        <div class="liuyao-tally-row meihua-tally-row${r.highlight ? ' is-moving-line' : ''}" data-tally-line="${idx}">
+          <span class="tally-col-line">${r.key}</span>
+          <span class="tally-col-coins">${r.formula}</span>
+          <span class="tally-col-najia">${r.detail}</span>
+        </div>
+      `
+    )
+    .join('');
+
+  tallyEl.innerHTML = `
+    <div class="liuyao-tally-head">
+      <span class="liuyao-tally-title">${
+        isEn ? `LUOPAN · ${modeLabel}` : `선천팔괘 나경 · ${modeLabel}`
+      }</span>
+      <div class="liuyao-tally-actions">
+        <button type="button" class="liuyao-tally-btn" data-tally-skip>${
+          isEn ? '⏭ Skip' : '⏭ 완료'
+        }</button>
+        <button type="button" class="liuyao-tally-btn" data-tally-replay>${
+          isEn ? '↻ Replay' : '↻ 재회전'
+        }</button>
+      </div>
+    </div>
+    <div class="liuyao-tally-body">${rowsHtml}</div>
+    <div class="liuyao-tally-foot" data-tally-foot></div>
+  `;
+
+  const rowEls = meihuaRows.map((_, i) =>
+    tallyEl.querySelector(`[data-tally-line="${i}"]`)
+  );
+  const footEl = tallyEl.querySelector('[data-tally-foot]');
+  const skipBtn = tallyEl.querySelector('[data-tally-skip]');
+  const replayBtn = tallyEl.querySelector('[data-tally-replay]');
+
+  const TOTAL_PLAYBACK_FRAMES = 156; // ~2.6s crisp compass dial & counting-rod sequence
+
+  skipBtn?.addEventListener('click', (e) => {
+    e.stopPropagation();
+    stage.setPlaybackFrame(TOTAL_PLAYBACK_FRAMES);
+  });
+  replayBtn?.addEventListener('click', (e) => {
+    e.stopPropagation();
+    stage.setPlaybackFrame(0);
+  });
+
+  const tiYongSummary = isEn
+    ? `${resultData.tiSummaryEn || ''} · ${resultData.yongSummaryEn || ''}`
+    : `${resultData.tiSummaryKo || ''} · ${resultData.yongSummaryKo || ''}${
+        resultData.relOrigTag ? ` [${resultData.relOrigTag}]` : ''
+      }`;
+
+  function easeOutBackCubic(x) {
+    const clamped = Math.max(0, Math.min(1, x));
+    return 1 - Math.pow(1 - clamped, 3.2);
+  }
+
+  let lastHudSig = '';
+
+  function applyFrame(frame) {
+    const f = Math.min(frame, TOTAL_PLAYBACK_FRAMES);
+    const isAllComplete = f >= TOTAL_PLAYBACK_FRAMES;
+
+    // 1. Outer Ring (Upper Trigram: frames 0..64) + Row 0 Counting Rods drop (0..32)
+    const tOuter = easeOutBackCubic(f / 64);
+    outerWheel.rotation.y = outerStartY + (outerTargetY - outerStartY) * tOuter;
+
+    // 2. Inner Ring (Lower Trigram: frames 30..102) + Row 1 Counting Rods drop (30..62)
+    const tInner = easeOutBackCubic((f - 30) / 72);
+    innerWheel.rotation.y = innerStartY + (innerTargetY - innerStartY) * tInner;
+
+    // 3. Central Magnetic Needle (Moving Line: frames 68..146 with subtle damped compass wobble)
+    const rawNeedle = Math.max(0, Math.min(1, (f - 68) / 78));
+    const baseNeedle = easeOutBackCubic(rawNeedle);
+    const wobble =
+      rawNeedle > 0 && rawNeedle < 1
+        ? Math.sin(rawNeedle * Math.PI * 5) * Math.pow(1 - rawNeedle, 2.4) * 0.14
+        : 0;
+    needleGroup.rotation.y = needleStartY + (needleTargetY - needleStartY) * baseNeedle + wobble;
+
+    // Counting-rod rows drop smoothly onto the Song counting board
+    const rodStartFrames = [0, 32, 68];
+    rodRowGroups.forEach((grp, idx) => {
+      const rt = easeOutBackCubic((f - rodStartFrames[idx]) / 26);
+      grp.visible = f >= rodStartFrames[idx];
+      grp.position.y = 0.1 + (1 - rt) * 0.55;
+    });
+
+    // Reveal the 6 tally rows sequentially at frames [58, 98, 134, 142, 149, 155]
+    const revealThresholds = [58, 98, 134, 142, 149, 155];
+    let settledCount = 0;
+    revealThresholds.forEach((th) => {
+      if (f >= th) settledCount += 1;
+    });
+
+    const hudSig = `${settledCount}:${isAllComplete ? 1 : 0}`;
+    if (hudSig !== lastHudSig) {
+      lastHudSig = hudSig;
+
+      rowEls.forEach((rowEl, idx) => {
+        if (!rowEl) return;
+        const landed = idx < settledCount;
+        const castingNow = !landed && idx === settledCount;
+        const justLanded = landed && idx === settledCount - 1 && !isAllComplete;
+        rowEl.classList.toggle('is-landed', landed);
+        rowEl.classList.toggle('is-casting', castingNow);
+        rowEl.classList.toggle('is-just-landed', justLanded);
+      });
+
+      if (skipBtn) {
+        skipBtn.hidden = isAllComplete;
+      }
+
+      if (footEl) {
+        if (isAllComplete) {
+          footEl.textContent = tiYongSummary;
+          footEl.classList.add('is-complete');
+        } else {
+          footEl.classList.remove('is-complete');
+          footEl.textContent = isEn
+            ? `Aligning Pre-Heaven Rings (${settledCount}/6 steps)...`
+            : `선천팔괘 원반 및 산목 정렬 중 (${settledCount}/6단계)...`;
+        }
+      }
+
+      if (isAllComplete) {
+        stage.setHudText(
+          isEn
+            ? `MEIHUA LUOPAN LOCKED · ${origHex.name || ''} → ${changedHex.name || ''} (Moving L${movingLine}) · ${tiYongSummary}`
+            : `선천기괘 완료 · 본괘 ${origHex.name || ''} → 호괘 ${mutualHex.name || ''} → 변괘 ${changedHex.name || ''} (${movingLine}효동)`
+        );
+      } else if (settledCount === 0) {
+        stage.setHudText(
+          isEn
+            ? `UPPER RING SPINNING · RODS ${upperSum} ÷ 8 → XIANTIAN ${upperXiantian} (${uTrig.hanja})...`
+            : `외반(상괘) 회전 및 산목 포설 중 · 상괘수 ${upperSum} ÷ 8 → 선천 ${upperXiantian}수 ${uTrig.ko}(${uTrig.hanja})...`
+        );
+      } else if (settledCount === 1) {
+        stage.setHudText(
+          isEn
+            ? `INNER RING SPINNING · RODS ${lowerSum} ÷ 8 → XIANTIAN ${lowerXiantian} (${lTrig.hanja})...`
+            : `내반(하괘) 역회전 및 산목 포설 중 · 하괘수 ${lowerSum} ÷ 8 → 선천 ${lowerXiantian}수 ${lTrig.ko}(${lTrig.hanja})...`
+        );
+      } else {
+        stage.setHudText(
+          isEn
+            ? `CENTRAL NEEDLE CALIBRATING · RODS ${movingSum} ÷ 6 → LINE ${movingLine} MOVING...`
+            : `천지 지남침 동효 조준 중 · 동효수 ${movingSum} ÷ 6 → 제 ${movingLine}효 발동...`
+        );
+      }
+    }
+  }
+
+  stage.setSceneContent({
+    staticObjects: [rootGroup],
+    meshesWithTrajectories: [],
+    onTick: applyFrame,
+    hudText: '',
+  });
   container.appendChild(tallyEl);
   applyFrame(0);
 }

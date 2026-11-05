@@ -300,10 +300,10 @@ const RAW_ENGINE_DEFINITIONS = [
     category: 'ORACLE-EASTERN',
     preferredBasis: 'horary',
     usesSeed: true,
-    hasVisualStage: false,
-    school: '소강절 선천역 · 시간/난수/수리 · 체용·호변괘',
-    library: 'lunar-javascript · hexagramsData · CSPRNG',
-    description: '선천 시간작괘·난수 시드 기괘·후천 수리작괘 통합 지원 및 본괘·호괘·변괘 체용 생극·월령 왕상휴수사 정밀 판정',
+    hasVisualStage: true,
+    school: '소강절 선천역 · 3D 선천팔괘 나경+산목 · 체용·호변괘',
+    library: 'Three.js · lunar-javascript · hexagramsData · CSPRNG',
+    description: '선천팔괘 나경 원반·산목(算木) 셈판 3D 시뮬레이션과 시간·난수·수리 작괘 및 본·호·변괘 체용 생극 정밀 판정',
   },
 
   /* ==================== 4. ORACLE-WESTERN (8) ==================== */
