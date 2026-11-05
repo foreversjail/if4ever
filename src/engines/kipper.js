@@ -416,7 +416,7 @@ export function evaluateKipper(context = {}, meta = {}) {
     serial,
     titleKo,
     titleEn,
-    category: meta.category || 'ORACLE (WESTERN)',
+    category: meta.category || 'ORACLE-WESTERN',
     seed: rng.seed,
     fingerprint: rng.fingerprint,
     timestamp: tsFormatted,

@@ -143,7 +143,7 @@ export function evaluateAstragaloi(context = {}, meta = {}) {
     serial: serialCode,
     titleKo: meta.titleKo || '아스트라갈로만시',
     titleEn: meta.titleEn || 'Astragalomancy',
-    category: meta.category || 'ORACLE (WESTERN)',
+    category: meta.category || 'ORACLE-WESTERN',
     seed: rng.seed,
     fingerprint: rng.fingerprint,
     timestamp: tsFormatted,

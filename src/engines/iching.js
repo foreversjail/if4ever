@@ -244,7 +244,7 @@ export function evaluateIChing(context = {}, meta = {}) {
   const serialCode = meta.serial || 'ORACLE-EASTERN-01';
   const rawLines = [
     `[IF4EVER ORACLE TELEMETRY // ${serialCode}. ${meta.titleKo || '주역 대연설시'} (${meta.titleEn || 'I Ching Yarrow Stalks'})]`,
-    `- 카테고리 / 학파 규격: ${meta.category || 'ORACLE (EASTERN)'} | 대연지수 50 · 기용 49 · 사영성역 18변 & 주희 《주역본의(周易本義)》 변효 판독법`,
+    `- 카테고리 / 학파 규격: ${meta.category || 'ORACLE-EASTERN'} | 대연지수 50 · 기용 49 · 사영성역 18변 & 주희 《주역본의(周易本義)》 변효 판독법`,
     `- 리추얼 타임스탬프: ${tsFormatted}`,
     `- 작동 모드: 정통 50산가지 대연설시 18변 CSPRNG 시뮬레이션 (노음 1/16 · 소양 5/16 · 소음 7/16 · 노양 3/16)`,
     `- 재현 난수 시드(Seed): ${rng.seed} (PRNG Digest: 0x${rng.fingerprint})`,
@@ -289,7 +289,7 @@ export function evaluateIChing(context = {}, meta = {}) {
     serial: serialCode,
     titleKo: meta.titleKo || '주역 대연설시',
     titleEn: meta.titleEn || 'I Ching Yarrow Stalks',
-    category: meta.category || 'ORACLE (EASTERN)',
+    category: meta.category || 'ORACLE-EASTERN',
     seed: rng.seed,
     fingerprint: rng.fingerprint,
     timestamp: tsFormatted,

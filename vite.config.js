@@ -129,11 +129,11 @@ const SEO_ROUTES = [
     nameEn: 'Vedic Prashna Shastra',
     desc: '질문 순간의 아루다·프라슈나 라그나, 타자카 요가(이타살라·이슈라파·낙타·야마야), 판창가 5요소 정밀 판독.',
   },
-  // ORACLE (EASTERN) (01 ~ 03)
+  // ORACLE-EASTERN (01 ~ 03)
   {
     id: 'iching',
     no: 'ORACLE-EASTERN-01',
-    category: 'ORACLE (EASTERN)',
+    category: 'ORACLE-EASTERN',
     nameKo: '주역 대연설시',
     nameEn: 'I Ching Yarrow Stalks',
     desc: '주역 계사전 정통 대연지수 50 시초 18변 분이·괘일·설시·귀기 비대칭 확률 시뮬레이션 및 3D 시초 분책 무대.',
@@ -141,7 +141,7 @@ const SEO_ROUTES = [
   {
     id: 'liuyao',
     no: 'ORACLE-EASTERN-02',
-    category: 'ORACLE (EASTERN)',
+    category: 'ORACLE-EASTERN',
     nameKo: '육효 문왕괘',
     nameEn: 'Liu Yao Wen Wang Gua',
     desc: '건륭통보 3전 6척 3D 강체 물리 시뮬레이션, 경방 팔궁 납갑·세응·육친·육신·복신·공망·월건·일진 정밀 장괘.',
@@ -149,16 +149,16 @@ const SEO_ROUTES = [
   {
     id: 'meihua',
     no: 'ORACLE-EASTERN-03',
-    category: 'ORACLE (EASTERN)',
+    category: 'ORACLE-EASTERN',
     nameKo: '매화역수',
     nameEn: 'Mei Hua Yi Shu',
     desc: '소강절 선천역학 기반 시공간·난수 기괘, 본괘·호괘·지괘 도출 및 체괘·용괘 오행 생극비화와 3괘 산책 시뮬레이션.',
   },
-  // ORACLE (WESTERN) (01 ~ 08)
+  // ORACLE-WESTERN (01 ~ 08)
   {
     id: 'tarot',
     no: 'ORACLE-WESTERN-01',
-    category: 'ORACLE (WESTERN)',
+    category: 'ORACLE-WESTERN',
     nameKo: '웨이트 타로',
     nameEn: 'Rider-Waite-Smith Tarot',
     desc: '78장 정통 RWS 타로 덱 셔플, 켈틱 크로스·3카드·호스슈 스프레드, 원소 위계(Elemental Dignities) 및 황금새벽회 조응.',
@@ -166,7 +166,7 @@ const SEO_ROUTES = [
   {
     id: 'runes',
     no: 'ORACLE-WESTERN-02',
-    category: 'ORACLE (WESTERN)',
+    category: 'ORACLE-WESTERN',
     nameKo: '엘더 푸타크 룬',
     nameEn: 'Elder Futhark Runes',
     desc: '고대 게르만 24 엘더 푸타크 룬 원석 3D 물리 투척(노른 3룬·오딘 단룬·5룬 십자·9세계 캐스팅) 및 에트 분석.',
@@ -174,7 +174,7 @@ const SEO_ROUTES = [
   {
     id: 'astrodice',
     no: 'ORACLE-WESTERN-03',
-    category: 'ORACLE (WESTERN)',
+    category: 'ORACLE-WESTERN',
     nameKo: '점성술 주사위',
     nameEn: 'Astrological Dice',
     desc: '12행성·노드, 12황도 별자리, 12하우스 정십이면체(3×d12) 3D 강체 물리 투척 및 고전 디그니티·성좌 조합 분석.',
@@ -182,7 +182,7 @@ const SEO_ROUTES = [
   {
     id: 'lenormand',
     no: 'ORACLE-WESTERN-04',
-    category: 'ORACLE (WESTERN)',
+    category: 'ORACLE-WESTERN',
     nameKo: '레노먼드',
     nameEn: 'Petit Lenormand',
     desc: '36장 프티 레노먼드 36장 그랑 타블로(8×4+4 / 9×4), 9카드 박스, 성별 연동 시그니피케이터 및 나이트·미러링 기법.',
@@ -190,7 +190,7 @@ const SEO_ROUTES = [
   {
     id: 'geomancy',
     no: 'ORACLE-WESTERN-05',
-    category: 'ORACLE (WESTERN)',
+    category: 'ORACLE-WESTERN',
     nameKo: '중세 지오맨시',
     nameEn: 'Medieval Geomancy',
     desc: '16 지오맨틱 피겨 생성, 4모(Mothers)·4녀(Daughters)·4질(Nieces)·양 증인·재판관·화해자 쉴드 차트 및 12하우스 배치.',
@@ -198,7 +198,7 @@ const SEO_ROUTES = [
   {
     id: 'kipper',
     no: 'ORACLE-WESTERN-06',
-    category: 'ORACLE (WESTERN)',
+    category: 'ORACLE-WESTERN',
     nameKo: '킵퍼 카드',
     nameEn: 'Kipper Wahrsagekarten',
     desc: '19세기 독일 정통 36장 킵퍼 카드 9×4 그랑 타블로, 성별 연동 주인물 시선 방향(시선 앞·뒤·머리 위·발 아래) 판독.',
@@ -206,7 +206,7 @@ const SEO_ROUTES = [
   {
     id: 'playing-cards',
     no: 'ORACLE-WESTERN-07',
-    category: 'ORACLE (WESTERN)',
+    category: 'ORACLE-WESTERN',
     nameKo: '플레잉 카드',
     nameEn: '52-Card Cartomancy',
     desc: '52장(조커 선택 54장) 카토만시 덱, 수트 우세도·동수 페어/트립스 패턴 및 3카드·5카드·9카드 스퀘어 리딩.',
@@ -214,7 +214,7 @@ const SEO_ROUTES = [
   {
     id: 'astragaloi',
     no: 'ORACLE-WESTERN-08',
-    category: 'ORACLE (WESTERN)',
+    category: 'ORACLE-WESTERN',
     nameKo: '아스트라갈로만시',
     nameEn: 'Greek Astragalomancy',
     desc: '고대 그리스 소아시아 비문 정통 5개 복사뼈 주사위(Astragaloi) 비대칭 면 확률(1·3·4·6) 3D 물리 투척 및 56 신탁 매칭.',

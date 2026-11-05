@@ -223,11 +223,11 @@ export const CATEGORY_SUBTITLES = {
     ko: '점사 시점국 · 사건 성패 천문 복점',
     en: 'Horary Charts & Event Outcome Divination',
   },
-  'ORACLE (EASTERN)': {
+  'ORACLE-EASTERN': {
     ko: '동양 정통 시초·삼전·상수 역학 오라클',
     en: 'Classical Eastern Yarrow, Coin & Numerological Oracles',
   },
-  'ORACLE (WESTERN)': {
+  'ORACLE-WESTERN': {
     ko: '서양 정통 타로·룬·카토만시·지오맨시·주사위 오라클',
     en: 'Classical Western Tarot, Runes, Cartomancy, Geomancy & Lot Oracles',
   },
