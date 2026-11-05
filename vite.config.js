@@ -222,85 +222,49 @@ const SEO_ROUTES = [
   },
 ];
 
-// Target ALL project source modules under /src/ (main.js, router, store, UI controllers, engines, visual),
-// strictly excluding node_modules / vendor chunks.
+// Target ALL project source modules under /src/ (excluding node_modules / vendor chunks)
 const SRC_OBFUSCATION_PATH_RE = /\/src\//;
-const VISUAL_MODULE_PATH_RE = /\/src\/visual\//;
+const NON_ASCII_RE = /[^\x00-\x7F]/;
 
-const BASE_OBFUSCATOR_OPTIONS = {
+// Lightweight, high-speed V8-JIT-friendly security preset:
+// Preserves 100% Zero-Plaintext extraction (Base64 StringArray) with near-zero runtime overhead.
+const FAST_OBFUSCATOR_OPTIONS = {
   compact: true,
-  identifierNamesGenerator: 'mangled-shuffled',
-  ignoreImports: true,
-  numbersToExpressions: true,
   simplify: true,
-  splitStrings: true,
-  splitStringsChunkLength: 4,
+  // 1) Disable control-flow flattening & dead-code injection (preserves V8 JIT & slim bundle size)
+  controlFlowFlattening: false,
+  deadCodeInjection: false,
+  // 2) Disable numbers-to-expressions (eliminates float/AST bloat in astronomy & physics loops)
+  numbersToExpressions: false,
+  // 3) Disable 4-char string splitting (eliminates GC & concat bottlenecks in large SVG / prompts)
+  splitStrings: false,
+  // 4) Extract 100% of strings (including 1~2 char Hangul/Hanja) with fast cached base64 decoding
   stringArray: true,
-  stringArrayEncoding: ['rc4'],
+  stringArrayThreshold: 1,
+  stringArrayEncoding: ['base64'],
   stringArrayRotate: true,
   stringArrayShuffle: true,
-  stringArrayThreshold: 1,
-  stringArrayWrappersChainedCalls: true,
-  stringArrayWrappersCount: 2,
-  stringArrayWrappersType: 'function',
-  transformObjectKeys: true,
-  // Force RC4 stringArray extraction for all Non-ASCII literals (even 1~2 chars like "갑", "염정", "甲")
-  // and 2+ char identifiers/chunks while avoiding 1-byte ASCII RC4 keyspace collisions.
-  forceTransformStrings: ['[^\\x00-\\x7F]', '[\\x00-\\x7F]{2,}'],
+  forceTransformStrings: ['[^\\x00-\\x7F]'],
+  // Single lightweight variable wrapper without chained decoder calls
+  stringArrayWrappersCount: 1,
+  stringArrayWrappersChainedCalls: false,
+  stringArrayWrappersType: 'variable',
+  // 5) Disable global object key transformation to avoid runtime computed-property overhead
+  transformObjectKeys: false,
+  identifierNamesGenerator: 'mangled-shuffled',
   unicodeEscapeSequence: false,
+  ignoreImports: true,
   sourceMap: false,
 };
 
-function isMetaPropertyChain(node) {
-  let cur = node;
-  while (cur) {
-    if (cur.type === 'MetaProperty') return true;
-    if (cur.type === 'MemberExpression') cur = cur.object;
-    else break;
-  }
-  return false;
-}
-
 /**
- * Splits strings > 4 code points into <= 4-char chunks without producing 1-byte ASCII tail chunks
- * (for n >= 6, partitions exclusively into 4-char and 3-char chunks; for n === 5, 3 + 2).
+ * Surgical Non-ASCII-only pre-pass:
+ * Leaves 100% of ASCII object keys, ASCII template literals (SVG markup), and string lengths untouched,
+ * converting ONLY Non-ASCII (Hangul/Hanja/Unicode) property keys, member accesses, regexes, and
+ * <3-char Non-ASCII template quasis so zero Hangul/Hanja characters remain in the bundle.
  */
-function splitIntoChunkExpr(str) {
-  const chars = Array.from(str);
-  const n = chars.length;
-  if (n <= 4) return JSON.stringify(str);
-  if (n === 5) {
-    return `(${JSON.stringify(chars.slice(0, 3).join(''))}+${JSON.stringify(
-      chars.slice(3).join('')
-    )})`;
-  }
-
-  let threes = 0;
-  let rem = n;
-  while (rem % 4 !== 0) {
-    threes += 1;
-    rem -= 3;
-  }
-  const sizes = [];
-  for (let i = 0; i < rem / 4; i += 1) sizes.push(4);
-  for (let i = 0; i < threes; i += 1) sizes.push(3);
-
-  const parts = [];
-  let cursor = 0;
-  for (const sz of sizes) {
-    parts.push(JSON.stringify(chars.slice(cursor, cursor + sz).join('')));
-    cursor += sz;
-  }
-  return `(${parts.join('+')})`;
-}
-
-/**
- * Pre-transforms module AST prior to `javascript-obfuscator` so Zero-Plaintext is guaranteed even for:
- * 1. 1~2 char Hangul/Hanja literals & split-string tail chunks.
- * 2. Object literal / destructuring / class property keys inside expressions with function calls.
- * 3. Non-tagged template literals & non-ASCII member accesses / RegExp literals.
- */
-function preTransformZeroPlaintext(code) {
+function preTransformNonAsciiOnly(code) {
+  if (!NON_ASCII_RE.test(code)) return code;
   const ast = acorn.parse(code, { ecmaVersion: 'latest', sourceType: 'module' });
 
   function renderRange(start, end, childEdits) {
@@ -333,13 +297,20 @@ function preTransformZeroPlaintext(code) {
     }
     childEdits.sort((a, b) => a.start - b.start);
 
-    // 1. Non-tagged TemplateLiteral -> chunked binary concatenation
-    if (node.type === 'TemplateLiteral' && parent?.type !== 'TaggedTemplateExpression') {
+    // 1. Only convert non-tagged TemplateLiterals that contain a short (< 3 char) Non-ASCII quasi
+    if (
+      node.type === 'TemplateLiteral' &&
+      parent?.type !== 'TaggedTemplateExpression' &&
+      node.quasis.some((q) => {
+        const v = q.value.cooked ?? q.value.raw;
+        return v.length > 0 && v.length < 3 && NON_ASCII_RE.test(v);
+      })
+    ) {
       const terms = [];
       for (let i = 0; i < node.quasis.length; i += 1) {
         const qVal = node.quasis[i].value.cooked ?? node.quasis[i].value.raw;
         if (qVal.length > 0 || (node.quasis.length === 1 && terms.length === 0)) {
-          terms.push(splitIntoChunkExpr(qVal));
+          terms.push(JSON.stringify(qVal));
         }
         if (i < node.expressions.length) {
           const expr = node.expressions[i];
@@ -353,15 +324,14 @@ function preTransformZeroPlaintext(code) {
       return [{ start: node.start, end: node.end, text: replacement }];
     }
 
-    // 2. Non-computed MemberExpression with non-ASCII property (e.g. shensha.천마 -> shensha["천마"])
+    // 2. Non-computed MemberExpression ONLY when property name contains Non-ASCII (e.g. shensha.천마)
     if (
       node.type === 'MemberExpression' &&
       !node.computed &&
       node.property.type === 'Identifier' &&
-      !isMetaPropertyChain(node) &&
-      /[^\x00-\x7F]/.test(node.property.name)
+      NON_ASCII_RE.test(node.property.name)
     ) {
-      const propExpr = `[${splitIntoChunkExpr(node.property.name)}]`;
+      const propExpr = `[${JSON.stringify(node.property.name)}]`;
       const objEdits = childEdits.filter((e) => e.end <= node.object.end);
       if (node.optional) {
         return [
@@ -373,7 +343,7 @@ function preTransformZeroPlaintext(code) {
       return [...objEdits, { start: dotIdx, end: node.property.end, text: propExpr }];
     }
 
-    // 3. ObjectExpression, ObjectPattern, MethodDefinition, PropertyDefinition non-computed keys
+    // 3. Object / Class property key ONLY when keyName contains Non-ASCII (e.g. static Hanja tables { 甲: '寅' })
     if (
       (node.type === 'Property' ||
         node.type === 'MethodDefinition' ||
@@ -385,17 +355,8 @@ function preTransformZeroPlaintext(code) {
       if (key.type === 'Identifier') keyName = key.name;
       else if (key.type === 'Literal' && typeof key.value === 'string') keyName = key.value;
 
-      const isCtor = node.type === 'MethodDefinition' && node.kind === 'constructor';
-      const isProto =
-        node.type === 'Property' && keyName === '__proto__' && parent?.type === 'ObjectExpression';
-      const isPrivate = key.type === 'PrivateIdentifier';
-
-      if (keyName !== null && !isCtor && !isProto && !isPrivate) {
-        const cpLen = Array.from(keyName).length;
-        const keyExpr =
-          cpLen < 3
-            ? `[[${JSON.stringify(keyName)}][0]]`
-            : `[${splitIntoChunkExpr(keyName)}]`;
+      if (keyName !== null && NON_ASCII_RE.test(keyName)) {
+        const keyExpr = `[[${JSON.stringify(keyName)}][0]]`;
         const nonKeyEdits = childEdits.filter((e) => e.start >= key.end || e.end <= key.start);
         if (node.type === 'Property' && node.shorthand) {
           return [{ start: key.start, end: key.start, text: `${keyExpr}: ` }, ...nonKeyEdits];
@@ -404,43 +365,23 @@ function preTransformZeroPlaintext(code) {
       }
     }
 
-    // 4. RegExp literal containing non-ASCII characters -> new RegExp(pattern, flags)
-    if (node.type === 'Literal' && node.regex && /[^\x00-\x7F]/.test(node.regex.pattern)) {
-      const patExpr = splitIntoChunkExpr(node.regex.pattern);
-      const flagsExpr = node.regex.flags ? `, ${splitIntoChunkExpr(node.regex.flags)}` : '';
-      return [{ start: node.start, end: node.end, text: `(new RegExp(${patExpr}${flagsExpr}))` }];
-    }
-
-    // 5. String literals > 4 code points -> Frobenius 3-4 pre-chunked
-    if (node.type === 'Literal' && typeof node.value === 'string') {
-      const isImportExportSource =
-        (parent?.type === 'ImportDeclaration' ||
-          parent?.type === 'ExportNamedDeclaration' ||
-          parent?.type === 'ExportAllDeclaration') &&
-        parent.source === node;
-      const isPropKey =
-        (parent?.type === 'Property' ||
-          parent?.type === 'MethodDefinition' ||
-          parent?.type === 'PropertyDefinition') &&
-        !parent.computed &&
-        parent.key === node;
-      const isDirective =
-        parent?.type === 'ExpressionStatement' && typeof parent.directive === 'string';
-
-      if (
-        !isImportExportSource &&
-        !isPropKey &&
-        !isDirective &&
-        Array.from(node.value).length > 4
-      ) {
-        return [{ start: node.start, end: node.end, text: splitIntoChunkExpr(node.value) }];
-      }
+    // 4. RegExp literal ONLY when pattern contains Non-ASCII
+    if (node.type === 'Literal' && node.regex && NON_ASCII_RE.test(node.regex.pattern)) {
+      const flagsArg = node.regex.flags ? `, ${JSON.stringify(node.regex.flags)}` : '';
+      return [
+        {
+          start: node.start,
+          end: node.end,
+          text: `(new RegExp(${JSON.stringify(node.regex.pattern)}${flagsArg}))`,
+        },
+      ];
     }
 
     return childEdits;
   }
 
   const allEdits = transformNode(ast, null);
+  if (allEdits.length === 0) return code;
   return renderRange(0, code.length, allEdits);
 }
 
@@ -543,25 +484,8 @@ function selectiveCoreObfuscationPlugin() {
         },
       });
 
-      const preparedCode = preTransformZeroPlaintext(stripped.code || code);
-      const isVisualModule = VISUAL_MODULE_PATH_RE.test(cleanId);
-
-      // Differential profile: preserve 60fps Three.js / Cannon-es loop performance in /src/visual/
-      const obfuscatorOptions = isVisualModule
-        ? {
-            ...BASE_OBFUSCATOR_OPTIONS,
-            controlFlowFlattening: false,
-            deadCodeInjection: false,
-          }
-        : {
-            ...BASE_OBFUSCATOR_OPTIONS,
-            controlFlowFlattening: true,
-            controlFlowFlatteningThreshold: 0.75,
-            deadCodeInjection: true,
-            deadCodeInjectionThreshold: 0.3,
-          };
-
-      const obfuscated = JavaScriptObfuscator.obfuscate(preparedCode, obfuscatorOptions);
+      const preparedCode = preTransformNonAsciiOnly(stripped.code || code);
+      const obfuscated = JavaScriptObfuscator.obfuscate(preparedCode, FAST_OBFUSCATOR_OPTIONS);
 
       return {
         code: obfuscated.getObfuscatedCode(),
