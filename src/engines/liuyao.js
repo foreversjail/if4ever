@@ -1,4 +1,3 @@
-import { createSeededRng } from '../core/entropy.js';
 import {
   BRANCH_INFO,
   ELEMENT_CONTROLS,
@@ -12,6 +11,7 @@ import {
   getSeasonalStrength,
   getSixBeastsByDayStem,
 } from './hexagramsData.js';
+import { simulateLiuyaoSixThrows } from './liuyaoPhysics.js';
 
 const LINE_TITLE_MAP = [
   '1효(초효)',
@@ -21,16 +21,6 @@ const LINE_TITLE_MAP = [
   '5효',
   '6효(상효)',
 ];
-
-function deriveSeededCoins(seed) {
-  const rng = createSeededRng(seed, 'liuyao-three-coins-6');
-  const coins = Array.from({ length: 6 }, () => [
-    rng.nextBool(0.5) ? 3 : 2,
-    rng.nextBool(0.5) ? 3 : 2,
-    rng.nextBool(0.5) ? 3 : 2,
-  ]);
-  return { coins, rng };
-}
 
 function resolveTimezoneDisplay(geo) {
   const offset = Number(geo.utcOffset) || 0;
@@ -97,8 +87,8 @@ export const liuyaoEngine = {
   renderControls: null,
 
   compute(ctx) {
-    const { coins, rng } = deriveSeededCoins(ctx.seed);
-    const sums = coins.map((r) => r[0] + r[1] + r[2]);
+    const sim = simulateLiuyaoSixThrows(ctx.seed);
+    const { coins, sums } = sim;
 
     // Original lines (7, 9 -> 1 Yang; 6, 8 -> 0 Yin)
     const origBits = sums.map((s) => (s === 7 || s === 9 ? 1 : 0));
@@ -122,7 +112,9 @@ export const liuyaoEngine = {
       changedHex.yingLine
     );
 
-    const pillars = computeExactFourPillars(ctx.horarySolar || ctx.primarySolar);
+    const activeSolar =
+      ctx.timeBasis === 'natal' ? ctx.natalSolar : ctx.horarySolar || ctx.primarySolar;
+    const pillars = computeExactFourPillars(activeSolar);
     const shen = computeWenWangShenSha(pillars.day.stem, pillars.day.branch, pillars.month.branch);
     const beasts = getSixBeastsByDayStem(pillars.day.stem);
 
@@ -162,7 +154,6 @@ export const liuyaoEngine = {
       fuShenText = fuEntries.join(' / ');
     }
 
-    const activeSolar = ctx.horarySolar || ctx.primarySolar;
     const tzLabel = resolveTimezoneDisplay(ctx.geo);
     const coinsFormatted = coins
       .map((r, idx) => `${idx + 1}효 ${r[0]}-${r[1]}-${r[2]}=${sums[idx]}`)
@@ -171,11 +162,11 @@ export const liuyaoEngine = {
     const linesOut = [
       `[IF4EVER ORACLE TELEMETRY // ${ctx.engine.no}. ${ctx.engine.nameKo} (${ctx.engine.nameEn})]`,
       `- 점사 시각: ${activeSolar.utcDate.toISOString()} (${tzLabel})`,
-      `- 재현 난수 시드(Seed): ${rng.seed} (PRNG Digest: 0x${rng.fingerprint})`,
+      `- 재현 난수 시드(Seed): ${sim.seed} (PRNG Digest: 0x${sim.fingerprint})`,
       `- 일진: ${pillars.day.ganZhi}`,
       `- 월건: ${pillars.month.ganZhi} (${pillars.month.branch})`,
       `- 일월 기준: 절기 월건 + 현지 일진`,
-      `- 방식: 삼전기괘(청동 엽전 3개 × 6효 CSPRNG 물리 투척, 앞면 3 / 뒷면 2)`,
+      `- 방식: 삼전기괘(건륭통보 3매 × 6회 연속 3D 강체 물리 투척, 앞면 字=3 / 뒷면 背=2)`,
       `- 동전값: ${coinsFormatted}`,
       `- 본괘: ${origHex.no}. ${origHex.nameKo}(${origHex.hanjaShort}) (${origHex.upper.ko}(${origHex.upper.hanja})/${origHex.lower.ko}(${origHex.lower.hanja}))`,
       `- 궁/세응: ${origHex.palaceHanja}(${origHex.palaceElement}) / ${origHex.generationHanja} / 世 ${origHex.shiLine}, 應 ${origHex.yingLine}`,
@@ -262,18 +253,33 @@ export const liuyaoEngine = {
       linesOut.push(`- 변괘 괘사: ${changedHex.guaCi}`);
     }
 
+    const linesMeta = origHex.najiaLines.map((oLine, idx) => ({
+      lineNo: idx + 1,
+      coins: coins[idx],
+      sum: sums[idx],
+      isYang: oLine.isYang,
+      isMoving: sums[idx] === 6 || sums[idx] === 9,
+      ganZhi: oLine.ganZhi,
+      branchElement: oLine.branchElement,
+      relativeKo: oLine.relativeKo,
+      relativeHanja: oLine.relativeHanja,
+      shiYing: oLine.isShi ? '世' : oLine.isYing ? '應' : '',
+    }));
+
     return {
       rawText: linesOut.join('\n'),
-      seed: rng.seed,
+      seed: sim.seed,
       visualPayload: {
         type: '3d',
         simType: 'liuyao',
         simData: {
           coins,
           sums,
-          origTitle: `#${origHex.no} ${origHex.nameKo}`,
-          changedTitle: `#${changedHex.no} ${changedHex.nameKo}`,
-          seed: rng.seed,
+          linesMeta,
+          hasMoving: movingLinesDesc.length > 0,
+          origTitle: `#${origHex.no} ${origHex.nameKo}(${origHex.hanjaShort})`,
+          changedTitle: `#${changedHex.no} ${changedHex.nameKo}(${changedHex.hanjaShort})`,
+          seed: sim.seed,
         },
       },
     };

@@ -1301,14 +1301,14 @@ function renderVisualStage(engine, visualPayload, state, { forceReplay = false }
     if (stageIndexEl) stageIndexEl.textContent = 'STAGE // THREE.JS + CANNON-ES 3D PHYSICS';
     const captionMap = isEn
       ? {
-          liuyao: '3 Qianlong Brass Coins × 6 Throws Rigid-Body Toss & Wen Wang 6-Yao Formation',
+          liuyao: '3 Qianlong Brass Coins × 6 Sequential Rigid-Body Throws (三錢起卦) — 1:1 Synced with Prompt',
           iching: '50 Yarrow Stalks (18 Changes) Asymmetric Sortilege Simulation',
           runes: 'Elder Futhark River-Stone Physical Casting',
           astrodice: '3 Dodecahedral Astrological Dice Rigid-Body Roll',
           astragaloi: '5 Ancient Greek Sheep Knucklebones Asymmetric Roll',
         }
       : {
-          liuyao: '건륭통보 3매 × 6회 강체 물리 투척 (三錢起卦) & 문왕 6효 형성',
+          liuyao: '건륭통보 3매 × 6회 연속 실제 물리 투척 (三錢起卦 · 프롬프트 동전값 1:1 연동)',
           iching: '주역 대연지수 50시초 18변 분책 물리 시뮬레이션',
           runes: '엘더 푸타크 강자갈 룬 스톤 물리 캐스팅',
           astrodice: '정십이면체 점성술 주사위 3종 강체 투척',
@@ -1325,13 +1325,14 @@ function renderVisualStage(engine, visualPayload, state, { forceReplay = false }
       engineId: engine.id,
       simType: visualPayload.simType,
       simData: visualPayload.simData,
+      lang: visualPayload.simType === 'liuyao' ? state.lang : undefined,
     });
     if (!forceReplay && sig === lastVisualSignature) return;
     lastVisualSignature = sig;
 
     const simData = visualPayload.simData || {};
     if (visualPayload.simType === 'liuyao') {
-      rollLiuyaoCoins(webglMount, simData);
+      rollLiuyaoCoins(webglMount, { ...simData, lang: state.lang });
     } else if (visualPayload.simType === 'iching') {
       splitYarrowStalks(webglMount, simData);
     } else if (visualPayload.simType === 'runes') {

@@ -8,12 +8,17 @@
  *  - rollAstragaloi(resultData, options)    -> 5 Asymmetric Greek Sheep Knucklebones (1.6 x 1.0 x 0.7)
  *  - castTokens(type, resultData, options)  -> Elder Futhark Runes 24+1 River Pebbles
  *  - splitYarrowStalks(resultData, options) -> 50 I Ching Yarrow Stalks Division + 6 Hexagram Staves
- *  - rollLiuyaoCoins(resultData, options)   -> 6×3 Antique Brass Square-Holed Coins (三錢起卦) + 6 Yao Bars
+ *  - rollLiuyaoCoins(resultData, options)   -> 3 Antique Brass Coins × 6 Sequential Throws (三錢起卦) + Live Tally HUD
  */
 
 import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import * as CANNON from 'cannon-es';
+import {
+  LIUYAO_COIN_HEIGHT,
+  LIUYAO_COIN_RADIUS,
+  simulateLiuyaoSixThrows,
+} from '../engines/liuyaoPhysics.js';
 
 let stageInstance = null;
 
@@ -594,10 +599,26 @@ export function ensure3DStage(container) {
     animatedClips = [];
     customTickFn = null;
     playbackFrame = 0;
+    container
+      .querySelectorAll('[data-stage-custom-overlay]')
+      .forEach((el) => el.remove());
     while (artifactGroup.children.length > 0) {
       const child = artifactGroup.children[0];
       artifactGroup.remove(child);
       disposeObject3D(child);
+    }
+  }
+
+  function setHudText(text) {
+    if (hudStatusEl && typeof text === 'string') {
+      hudStatusEl.textContent = text;
+    }
+  }
+
+  function setPlaybackFrame(nextFrame) {
+    playbackFrame = Math.max(0, Math.floor(Number(nextFrame) || 0));
+    if (typeof customTickFn === 'function') {
+      customTickFn(playbackFrame);
     }
   }
 
@@ -690,6 +711,8 @@ export function ensure3DStage(container) {
   stageInstance = {
     container,
     setSceneContent,
+    setHudText,
+    setPlaybackFrame,
     resetCamera,
     resize,
     dispose,
@@ -1080,7 +1103,7 @@ export function splitYarrowStalks(arg1, arg2, arg3) {
 }
 
 /* ==========================================================================
-   5. LIUYAO WEN WANG GUA — 6×3 ANTIQUE BRASS COINS (三錢起卦) + 6 YAO STAVES
+   5. LIUYAO WEN WANG GUA — 3 ANTIQUE BRASS COINS × 6 SEQUENTIAL THROWS (三錢起卦)
    ========================================================================== */
 
 export function rollLiuyaoCoins(arg1, arg2, arg3) {
@@ -1088,62 +1111,28 @@ export function rollLiuyaoCoins(arg1, arg2, arg3) {
   const stage = ensure3DStage(container);
   if (!stage) return;
 
-  const coins =
-    Array.isArray(resultData.coins) && resultData.coins.length === 6
-      ? resultData.coins.map((row) => [
-          Number(row[0]) === 3 ? 3 : 2,
-          Number(row[1]) === 3 ? 3 : 2,
-          Number(row[2]) === 3 ? 3 : 2,
-        ])
-      : [
-          [3, 3, 3],
-          [2, 2, 2],
-          [3, 3, 3],
-          [2, 3, 3],
-          [3, 2, 3],
-          [2, 3, 2],
-        ];
+  const isEn = resultData.lang === 'en';
+  const sim = simulateLiuyaoSixThrows(resultData.seed);
+  const rounds = sim.rounds;
+  const sums = sim.sums;
 
-  const sums = coins.map((r) => r[0] + r[1] + r[2]);
-  const coinRadius = 0.39;
-  const coinHeight = 0.10;
-  const colXs = [-3.55, -2.28, -1.01];
+  // Subtle traditional casting mat ring centered on left-middle of plinth (x = -1.65, z = 0)
+  const matGroup = new THREE.Group();
+  const outerRing = new THREE.Mesh(
+    new THREE.RingGeometry(2.42, 2.5, 64),
+    new THREE.MeshBasicMaterial({ color: 0xb8b2a6, side: THREE.DoubleSide })
+  );
+  outerRing.rotation.x = -Math.PI / 2;
+  outerRing.position.set(-1.65, 0.006, 0);
+  const innerRing = new THREE.Mesh(
+    new THREE.RingGeometry(1.75, 1.79, 64),
+    new THREE.MeshBasicMaterial({ color: 0xcfcac0, side: THREE.DoubleSide })
+  );
+  innerRing.rotation.x = -Math.PI / 2;
+  innerRing.position.set(-1.65, 0.006, 0);
+  matGroup.add(outerRing, innerRing);
 
-  const coinDefs = [];
-  coins.forEach((row, lineIdx) => {
-    const rowZ = 2.25 - lineIdx * 0.9;
-    row.forEach((val, cIdx) => {
-      coinDefs.push({
-        lineIdx,
-        cIdx,
-        isYang: val === 3,
-        x: colXs[cIdx],
-        z: rowZ,
-      });
-    });
-  });
-
-  const cylShape = new CANNON.Cylinder(coinRadius, coinRadius, coinHeight, 20);
-  const seedHash = deterministicHash(`${sums.join('-')}-${resultData.seed || ''}`);
-
-  // Simulate each of the 18 coins in a staggered upward cascade (1효 -> 6효)
-  const specs = coinDefs.map((c, idx) => {
-    const yaw = (((seedHash + idx * 97) % 360) * Math.PI) / 180;
-    const q = new CANNON.Quaternion();
-    q.setFromEuler(0.18 * ((idx % 3) - 1), yaw, -0.14 * ((idx % 2) ? 1 : -1));
-    return {
-      shape: cylShape,
-      pos: [c.x, 1.95 + c.lineIdx * 0.42 + c.cIdx * 0.12, c.z],
-      quat: q,
-      vel: [0, -3.1, 0],
-      angVel: [0.42 * ((idx % 2) ? 1 : -1), 2.8 + (idx % 3) * 0.9, -0.36],
-      linearDamping: 0.52,
-      angularDamping: 0.46,
-    };
-  });
-
-  const trajectories = simulateRigidThrow(specs, 185);
-
+  // Exactly 3 persistent Qianlong brass coins (+Y = 乾隆通寶 = 3, -Y = 陰·二 = 2)
   const sideMat = new THREE.MeshStandardMaterial({
     color: 0x9b7c34,
     roughness: 0.38,
@@ -1152,89 +1141,272 @@ export function rollLiuyaoCoins(arg1, arg2, arg3) {
   const yangFaceMat = createChineseBrassCoinMaterial(true);
   const yinFaceMat = createChineseBrassCoinMaterial(false);
 
-  const meshesWithTrajectories = coinDefs.map((c, idx) => {
-    const traj = trajectories[idx];
-    const fq = traj[traj.length - 1].quat;
-    const topCapIsUp = new THREE.Vector3(0, 1, 0).applyQuaternion(fq).dot(WORLD_UP) >= 0;
-
-    // CylinderGeometry materials: [0: side, 1: top cap (+Y), 2: bottom cap (-Y)]
-    const wantYangOnPlusY = c.isYang === topCapIsUp;
-    const topMat = wantYangOnPlusY ? yangFaceMat.clone() : yinFaceMat.clone();
-    const botMat = wantYangOnPlusY ? yinFaceMat.clone() : yangFaceMat.clone();
-
-    const geo = new THREE.CylinderGeometry(coinRadius, coinRadius, coinHeight, 36);
-    const mesh = new THREE.Mesh(geo, [sideMat.clone(), topMat, botMat]);
+  const coinMeshes = [0, 1, 2].map(() => {
+    const geo = new THREE.CylinderGeometry(
+      LIUYAO_COIN_RADIUS,
+      LIUYAO_COIN_RADIUS,
+      LIUYAO_COIN_HEIGHT,
+      40
+    );
+    const mesh = new THREE.Mesh(geo, [
+      sideMat.clone(),
+      yangFaceMat.clone(),
+      yinFaceMat.clone(),
+    ]);
     mesh.castShadow = true;
     mesh.receiveShadow = true;
-    return { mesh, trajectory: traj };
+    return mesh;
   });
 
-  // Right half of plinth: 6 Wen Wang Yao bars (1효 at front z=+2.25 -> 6효 at back z=-2.25)
-  const stavesGroup = new THREE.Group();
-  const staticYangMat = createEngravedMaterial('', { preset: 'bamboo', borderShape: 'none' });
-  const staticYinMat = createEngravedMaterial('', { preset: 'darkwood', borderShape: 'none' });
-  const movingYangMat = createEngravedMaterial('○ 九', { preset: 'crimson', borderShape: 'none', fontSize: 120 });
-  const movingYinMat = createEngravedMaterial('× 六', { preset: 'obsidian', borderShape: 'none', fontSize: 120 });
+  const THROW_FRAMES = 62;
+  const HOLD_FRAMES = 26;
+  const GATHER_FRAMES = 10;
+  const ROUND_STRIDE = THROW_FRAMES + HOLD_FRAMES + GATHER_FRAMES; // 98 frames for rounds 0..4
+  const LAST_ROUND_FRAMES = THROW_FRAMES + HOLD_FRAMES; // 88 frames for round 5 (no pickup)
+  const TOTAL_PLAYBACK_FRAMES = ROUND_STRIDE * 5 + LAST_ROUND_FRAMES;
 
-  const lineGroups = sums.map((val, lineIdx) => {
-    const lineGrp = new THREE.Group();
-    const zPos = 2.25 - lineIdx * 0.9;
-    const isYang = val === 7 || val === 9;
-    const isMoving = val === 6 || val === 9;
-    const barMat =
-      val === 9 ? movingYangMat : val === 6 ? movingYinMat : isYang ? staticYangMat : staticYinMat;
+  function formatYaoBarGlyph(sum) {
+    if (sum === 9) return '━━━ ○ ━━━';
+    if (sum === 6) return '━━━ × ━━━';
+    if (sum === 7) return '━━━━━━━━━';
+    return '━━━   ━━━';
+  }
 
-    if (isYang) {
-      const bar = new THREE.Mesh(new THREE.BoxGeometry(2.65, 0.16, 0.32), barMat);
-      bar.position.set(2.22, 0.09, zPos);
-      bar.castShadow = true;
-      bar.receiveShadow = true;
-      lineGrp.add(bar);
-    } else {
-      const segGeo = new THREE.BoxGeometry(1.1, 0.16, 0.32);
-      const segL = new THREE.Mesh(segGeo, barMat);
-      const segR = new THREE.Mesh(segGeo, barMat);
-      segL.position.set(2.22 - 0.78, 0.09, zPos);
-      segR.position.set(2.22 + 0.78, 0.09, zPos);
-      segL.castShadow = true;
-      segR.castShadow = true;
-      segL.receiveShadow = true;
-      segR.receiveShadow = true;
-      lineGrp.add(segL, segR);
+  function formatYaoTypeShort(sum) {
+    if (isEn) {
+      if (sum === 9) return '9 Old Yang ○';
+      if (sum === 6) return '6 Old Yin ×';
+      if (sum === 7) return '7 Young Yang';
+      return '8 Young Yin';
     }
+    if (sum === 9) return '9 노양○';
+    if (sum === 6) return '6 노음×';
+    if (sum === 7) return '7 소양';
+    return '8 소음';
+  }
 
-    if (isMoving) {
-      const marker = new THREE.Mesh(
-        new THREE.CylinderGeometry(0.15, 0.15, 0.19, 18),
-        val === 9 ? movingYangMat : movingYinMat
-      );
-      marker.position.set(3.88, 0.1, zPos);
-      marker.castShadow = true;
-      lineGrp.add(marker);
-    }
+  const linesMeta = Array.isArray(resultData.linesMeta) ? resultData.linesMeta : [];
+  const hexSummaryText = resultData.origTitle
+    ? `${resultData.origTitle}${
+        resultData.hasMoving && resultData.changedTitle ? ` → ${resultData.changedTitle}` : ''
+      }`
+    : sums.join(' · ');
 
-    lineGrp.scale.set(0.01, 1, 1);
-    stavesGroup.add(lineGrp);
-    return lineGrp;
+  // Mount Scene first (clears previous scene artifacts & custom overlays)
+  stage.setSceneContent({
+    staticObjects: [matGroup, ...coinMeshes],
+    meshesWithTrajectories: [],
+    hudText: isEn
+      ? 'LIUYAO 3-COIN TOSS · THROW 1/6 IN FLIGHT...'
+      : '삼전기괘(三錢起卦) · 제 1/6회 투척 중...',
   });
 
-  const onTick = (frame) => {
-    lineGroups.forEach((grp, lineIdx) => {
-      const revealStart = 18 + lineIdx * 14;
-      const t = Math.max(0, Math.min(1, (frame - revealStart) / 18));
-      const eased = 1 - Math.pow(1 - t, 3);
-      grp.scale.set(Math.max(0.001, eased), 1, 1);
-    });
-  };
+  // Build right-side Live 6-Throw Tally Sheet Overlay (6효 top -> 1효 bottom)
+  const tallyEl = document.createElement('div');
+  tallyEl.className = 'liuyao-tally-overlay';
+  tallyEl.setAttribute('data-stage-custom-overlay', 'liuyao-tally');
 
-  const hexLabel = resultData.origTitle
-    ? `${resultData.origTitle}${resultData.changedTitle ? ` → ${resultData.changedTitle}` : ''} · `
-    : '';
+  const rowsHtml = [5, 4, 3, 2, 1, 0]
+    .map((idx) => {
+      const lineNo = idx + 1;
+      const meta = linesMeta[idx] || {};
+      const rCoins = rounds[idx].coins;
+      const sum = rounds[idx].sum;
+      const isMoving = sum === 6 || sum === 9;
+      const najiaText = meta.ganZhi
+        ? `${meta.relativeHanja || meta.relativeKo || ''} ${meta.ganZhi}${meta.branchElement || ''}${
+            meta.shiYing ? ` · ${meta.shiYing}` : ''
+          }`
+        : formatYaoTypeShort(sum);
+      const lineLabel = isEn ? `L${lineNo}` : `${lineNo}효`;
+      const coinsStr = `${rCoins[0]}-${rCoins[1]}-${rCoins[2]}=${sum}`;
+      return `
+        <div class="liuyao-tally-row${isMoving ? ' is-moving-line' : ''}" data-tally-line="${idx}">
+          <span class="tally-col-line">${lineLabel}</span>
+          <span class="tally-col-yao" data-tally-yao>${formatYaoBarGlyph(sum)}</span>
+          <span class="tally-col-coins" data-tally-coins>${coinsStr}</span>
+          <span class="tally-col-najia" data-tally-najia>${najiaText}</span>
+        </div>
+      `;
+    })
+    .join('');
+
+  tallyEl.innerHTML = `
+    <div class="liuyao-tally-head">
+      <span class="liuyao-tally-title">${
+        isEn ? '3-COIN × 6 THROWS' : '삼전 6회 투척 기록'
+      }</span>
+      <div class="liuyao-tally-actions">
+        <button type="button" class="liuyao-tally-btn" data-tally-skip>${
+          isEn ? '⏭ Skip' : '⏭ 완료'
+        }</button>
+        <button type="button" class="liuyao-tally-btn" data-tally-replay>${
+          isEn ? '↻ Replay' : '↻ 재투척'
+        }</button>
+      </div>
+    </div>
+    <div class="liuyao-tally-body">${rowsHtml}</div>
+    <div class="liuyao-tally-foot" data-tally-foot></div>
+  `;
+  container.appendChild(tallyEl);
+
+  const rowEls = [0, 1, 2, 3, 4, 5].map((i) =>
+    tallyEl.querySelector(`[data-tally-line="${i}"]`)
+  );
+  const footEl = tallyEl.querySelector('[data-tally-foot]');
+  const skipBtn = tallyEl.querySelector('[data-tally-skip]');
+  const replayBtn = tallyEl.querySelector('[data-tally-replay]');
+
+  skipBtn?.addEventListener('click', (e) => {
+    e.stopPropagation();
+    stage.setPlaybackFrame(TOTAL_PLAYBACK_FRAMES);
+  });
+  replayBtn?.addEventListener('click', (e) => {
+    e.stopPropagation();
+    stage.setPlaybackFrame(0);
+  });
+
+  const tmpPosA = new THREE.Vector3();
+  const tmpPosB = new THREE.Vector3();
+  const tmpQuatA = new THREE.Quaternion();
+  const tmpQuatB = new THREE.Quaternion();
+  const gatherTargets = [
+    new THREE.Vector3(-2.75, 2.85, 1.95),
+    new THREE.Vector3(-1.65, 3.05, 1.95),
+    new THREE.Vector3(-0.55, 2.85, 1.95),
+  ];
+
+  let lastHudSignature = '';
+
+  function sampleTrajectoryPose(traj, normT, outPos, outQuat) {
+    const maxIdx = traj.length - 1;
+    const exact = Math.max(0, Math.min(maxIdx, normT * maxIdx));
+    const i0 = Math.floor(exact);
+    const i1 = Math.min(maxIdx, i0 + 1);
+    const alpha = exact - i0;
+    const f0 = traj[i0];
+    const f1 = traj[i1];
+    tmpPosA.set(f0.pos[0], f0.pos[1], f0.pos[2]);
+    tmpPosB.set(f1.pos[0], f1.pos[1], f1.pos[2]);
+    outPos.lerpVectors(tmpPosA, tmpPosB, alpha);
+
+    tmpQuatA.set(f0.quat[0], f0.quat[1], f0.quat[2], f0.quat[3]);
+    tmpQuatB.set(f1.quat[0], f1.quat[1], f1.quat[2], f1.quat[3]);
+    outQuat.slerpQuaternions(tmpQuatA, tmpQuatB, alpha);
+  }
+
+  function applyFrame(frame) {
+    const clamped = Math.min(frame, TOTAL_PLAYBACK_FRAMES);
+    let roundIdx = Math.min(5, Math.floor(clamped / ROUND_STRIDE));
+    let localFrame = clamped - roundIdx * ROUND_STRIDE;
+    if (roundIdx === 5 && localFrame > LAST_ROUND_FRAMES) {
+      localFrame = LAST_ROUND_FRAMES;
+    }
+
+    const activeRound = rounds[roundIdx];
+    const isSettledInRound = localFrame >= THROW_FRAMES;
+    const isAllComplete = roundIdx === 5 && localFrame >= THROW_FRAMES;
+
+    // Position & orient the 3 Qianlong brass coins
+    for (let c = 0; c < 3; c += 1) {
+      const traj = activeRound.trajectories[c];
+      const mesh = coinMeshes[c];
+
+      if (localFrame < THROW_FRAMES) {
+        const normT = localFrame / (THROW_FRAMES - 1);
+        sampleTrajectoryPose(traj, normT, mesh.position, mesh.quaternion);
+      } else if (localFrame < THROW_FRAMES + HOLD_FRAMES || roundIdx === 5) {
+        const lastStep = traj[traj.length - 1];
+        mesh.position.set(lastStep.pos[0], lastStep.pos[1], lastStep.pos[2]);
+        mesh.quaternion.set(
+          lastStep.quat[0],
+          lastStep.quat[1],
+          lastStep.quat[2],
+          lastStep.quat[3]
+        );
+      } else {
+        // Smoothly gather the 3 coins back up into cupped hands for the next throw
+        const gatherT = (localFrame - (THROW_FRAMES + HOLD_FRAMES)) / GATHER_FRAMES;
+        const eased = gatherT * gatherT * (3 - 2 * gatherT);
+        const lastStep = traj[traj.length - 1];
+        tmpPosA.set(lastStep.pos[0], lastStep.pos[1], lastStep.pos[2]);
+        mesh.position.lerpVectors(tmpPosA, gatherTargets[c], eased);
+        tmpQuatA.set(
+          lastStep.quat[0],
+          lastStep.quat[1],
+          lastStep.quat[2],
+          lastStep.quat[3]
+        );
+        tmpQuatB.setFromEuler(eased * 1.4, c * 0.8, (c - 1) * 0.35);
+        mesh.quaternion.slerpQuaternions(tmpQuatA, tmpQuatB, eased);
+      }
+    }
+
+    // Synchronize the 6-row Tally Sheet & bottom HUD only when round/phase changes
+    const settledCount = isSettledInRound ? roundIdx + 1 : roundIdx;
+    const hudSig = `${roundIdx}:${isSettledInRound ? 1 : 0}:${isAllComplete ? 1 : 0}`;
+    if (hudSig !== lastHudSignature) {
+      lastHudSignature = hudSig;
+
+      rowEls.forEach((rowEl, idx) => {
+        if (!rowEl) return;
+        const landed = idx < settledCount;
+        const castingNow = !landed && idx === roundIdx;
+        const justLanded = landed && idx === roundIdx && isSettledInRound;
+        rowEl.classList.toggle('is-landed', landed);
+        rowEl.classList.toggle('is-casting', castingNow);
+        rowEl.classList.toggle('is-just-landed', justLanded);
+      });
+
+      if (skipBtn) {
+        skipBtn.hidden = isAllComplete;
+      }
+
+      if (footEl) {
+        if (isAllComplete) {
+          footEl.textContent = hexSummaryText;
+          footEl.classList.add('is-complete');
+        } else {
+          footEl.classList.remove('is-complete');
+          footEl.textContent = isEn
+            ? `Casting Line ${roundIdx + 1}/6 (${settledCount}/6 recorded)...`
+            : `제 ${roundIdx + 1}/6회 투척 진행 중 (${settledCount}/6효 기록)...`;
+        }
+      }
+
+      const cVals = activeRound.coins;
+      const faceTagsKo = cVals.map((v) => (v === 3 ? '앞3' : '뒤2')).join('·');
+      const faceTagsEn = cVals.map((v) => (v === 3 ? 'Yang3' : 'Yin2')).join('·');
+
+      if (isAllComplete) {
+        stage.setHudText(
+          isEn
+            ? `3-COIN × 6 THROWS COMPLETE · ${hexSummaryText} · [ ${sums.join(' · ')} ]`
+            : `삼전 6회 투척 완료 · ${hexSummaryText} · 동전합 [ ${sums.join(' · ')} ]`
+        );
+      } else if (isSettledInRound) {
+        stage.setHudText(
+          isEn
+            ? `THROW ${roundIdx + 1}/6 LANDED (Line ${roundIdx + 1}): [ ${faceTagsEn} = ${activeRound.sum} · ${formatYaoTypeShort(activeRound.sum)} ]`
+            : `제 ${roundIdx + 1}/6회 정착 (${roundIdx + 1}효): [ ${faceTagsKo} = ${activeRound.sum} (${formatYaoTypeShort(activeRound.sum)}) ]`
+        );
+      } else {
+        stage.setHudText(
+          isEn
+            ? `THROW ${roundIdx + 1}/6 IN FLIGHT · CASTING LINE ${roundIdx + 1}...`
+            : `제 ${roundIdx + 1}/6회 건륭통보 3매 투척 중 (${roundIdx + 1}효 산출)...`
+        );
+      }
+    }
+  }
 
   stage.setSceneContent({
-    staticObjects: [stavesGroup],
-    meshesWithTrajectories,
-    onTick,
-    hudText: `LIUYAO 18 BRASS COINS (三錢起卦 1~6爻) · ${hexLabel}[ ${sums.join(' · ')} ]`,
+    staticObjects: [matGroup, ...coinMeshes],
+    meshesWithTrajectories: [],
+    onTick: applyFrame,
+    hudText: '',
   });
+  // Re-append tallyEl since setSceneContent clears custom overlays
+  container.appendChild(tallyEl);
+  applyFrame(0);
 }

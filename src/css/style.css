@@ -2109,6 +2109,156 @@ a.channel-card {
   background-color: var(--surface);
 }
 
+/* Liu Yao 3-Coin × 6-Throw Live Tally Overlay inside WebGL Stage */
+.liuyao-tally-overlay {
+  position: absolute;
+  top: 10px;
+  right: 12px;
+  width: 278px;
+  max-width: calc(100% - 24px);
+  background-color: rgba(255, 255, 255, 0.94);
+  border: 1px solid var(--border-strong);
+  font-family: 'JetBrains Mono', 'Pretendard Variable', monospace;
+  font-size: 11px;
+  color: var(--text);
+  pointer-events: none;
+  z-index: 3;
+}
+
+.liuyao-tally-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  padding: 5px 8px;
+  border-bottom: 1px solid var(--border);
+  background-color: var(--surface);
+}
+
+.liuyao-tally-title {
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+}
+
+.liuyao-tally-actions {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  pointer-events: auto;
+}
+
+.liuyao-tally-btn {
+  padding: 1px 6px;
+  border: 1px solid var(--border-strong);
+  background: #ffffff;
+  color: var(--text);
+  font-family: inherit;
+  font-size: 10px;
+  line-height: 1.4;
+  cursor: pointer;
+}
+
+.liuyao-tally-btn:hover {
+  background: var(--text);
+  color: #ffffff;
+}
+
+.liuyao-tally-body {
+  display: flex;
+  flex-direction: column;
+}
+
+.liuyao-tally-row {
+  display: grid;
+  grid-template-columns: 30px 76px 56px minmax(0, 1fr);
+  align-items: center;
+  gap: 5px;
+  padding: 3.5px 8px;
+  border-bottom: 1px solid var(--border);
+  opacity: 0.28;
+  transition: opacity 0.14s ease, background-color 0.16s ease;
+}
+
+.liuyao-tally-row:last-child {
+  border-bottom: none;
+}
+
+.liuyao-tally-row:not(.is-landed) .tally-col-yao,
+.liuyao-tally-row:not(.is-landed) .tally-col-coins,
+.liuyao-tally-row:not(.is-landed) .tally-col-najia {
+  visibility: hidden;
+}
+
+.liuyao-tally-row.is-casting {
+  opacity: 0.78;
+  background-color: var(--surface);
+}
+
+.liuyao-tally-row.is-casting::after {
+  content: '···';
+  grid-row: 1;
+  grid-column: 2 / -1;
+  font-size: 10px;
+  color: var(--muted);
+}
+
+.liuyao-tally-row.is-landed {
+  opacity: 1;
+}
+
+.liuyao-tally-row.is-just-landed {
+  background-color: #f0efe9;
+}
+
+.liuyao-tally-row.is-landed.is-moving-line .tally-col-yao,
+.liuyao-tally-row.is-landed.is-moving-line .tally-col-coins {
+  font-weight: 700;
+}
+
+.tally-col-line {
+  font-size: 10px;
+  color: var(--muted);
+  font-weight: 600;
+}
+
+.tally-col-yao {
+  font-size: 9.5px;
+  letter-spacing: -0.04em;
+  white-space: nowrap;
+}
+
+.tally-col-coins {
+  font-size: 10px;
+  color: var(--text);
+  white-space: nowrap;
+}
+
+.tally-col-najia {
+  font-size: 10px;
+  color: var(--muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  text-align: right;
+}
+
+.liuyao-tally-foot {
+  padding: 4px 8px;
+  border-top: 1px solid var(--border);
+  background-color: var(--surface);
+  font-size: 10px;
+  color: var(--muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.liuyao-tally-foot.is-complete {
+  color: var(--text);
+  font-weight: 700;
+}
+
 .svg-stage-mount {
   width: 100%;
   min-height: 300px;
@@ -2535,7 +2685,20 @@ a.channel-card {
   }
 
   .webgl-stage-mount {
-    height: 300px;
+    height: 340px;
+  }
+
+  .liuyao-tally-overlay {
+    width: 214px;
+    top: 6px;
+    right: 6px;
+    font-size: 9.5px;
+  }
+
+  .liuyao-tally-row {
+    grid-template-columns: 26px 64px 48px minmax(0, 1fr);
+    padding: 2px 6px;
+    gap: 3px;
   }
 
   .svg-stage-mount {
