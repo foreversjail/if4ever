@@ -55,6 +55,52 @@ export function resolveLiuyaoVoid({ origHex, changedNajia, sums, pillars, shen }
       };
     }
 
+    // 원신동생 사유 사전 수집 및 유기(有氣) / 일파(日破) 판별 (旺者沖之為暗動, 衰者沖之為日破)
+    const yuanShenReasons = [];
+    for (let mIdx = 0; mIdx < 6; mIdx += 1) {
+      if (mIdx === idx) continue;
+      if (isValidMovingLine(mIdx)) {
+        const mLine = origHex.najiaLines[mIdx];
+        if (ELEMENT_GENERATES[mLine.branchElement] === oLine.branchElement) {
+          yuanShenReasons.push(`원신동생(${mLine.lineNo}효${mLine.branch})`);
+        }
+      }
+    }
+    const isHuitousheng =
+      isMoving && ELEMENT_GENERATES[cLine.branchElement] === oLine.branchElement;
+    const isYouQi =
+      seasonStr === '왕(旺)' ||
+      seasonStr === '상(相)' ||
+      oLine.branch === monthBranch ||
+      ELEMENT_GENERATES[monthEl] === oLine.branchElement ||
+      monthEl === oLine.branchElement ||
+      isHuitousheng ||
+      yuanShenReasons.length > 0;
+    const isDayClashed = oLine.branch === shen.ripo;
+    const isDayBroken = isDayClashed && !isYouQi;
+
+    // [수정 3-2] 본괘 정효(靜爻)가 일공망 + 일파(무기 일충, 유효 원신동생 없음)인 경우: 진공 직행
+    if (!isMoving && isDayBroken) {
+      const reasonStr = `정효·일파파손${siblingHint}`;
+      return {
+        rank: 1,
+        isJinkong: true,
+        tag: `공망(旬空→진공[眞空·완전무력]: ${reasonStr})`,
+        summary: `${oLine.lineNo}효 ${oLine.ganZhi}(${oLine.relativeKo})→진공[眞空·완전무력: ${reasonStr}]`,
+      };
+    }
+
+    // [수정 3-3] 본괘 동효(動爻)가 일공망 + 일파(무기 일충)인 경우: 동불위공이나 당일 일파로 출공·합파 대기
+    if (isMoving && isDayBroken) {
+      const reasonStr = '동효발동·당일일파[출공·합파시 발현]';
+      return {
+        rank: 2,
+        isJinkong: false,
+        tag: `공망(旬空→가공[假空·해공대기]: ${reasonStr})`,
+        summary: `${oLine.lineNo}효 ${oLine.ganZhi}(${oLine.relativeKo})→가공[假空·해공대기: ${reasonStr}]`,
+      };
+    }
+
     // 2순위: 동적 해공 및 월건 전실 (가공[假空·즉시/출공해공])
     const dynamicReasons = [];
     if (oLine.branch === monthBranch) {
@@ -62,20 +108,12 @@ export function resolveLiuyaoVoid({ origHex, changedNajia, sums, pillars, shen }
     }
     if (isMoving) {
       dynamicReasons.push('동효발동');
-      if (ELEMENT_GENERATES[cLine.branchElement] === oLine.branchElement) {
+      if (isHuitousheng) {
         dynamicReasons.push('회두생조');
       }
     }
-    for (let mIdx = 0; mIdx < 6; mIdx += 1) {
-      if (mIdx === idx) continue;
-      if (isValidMovingLine(mIdx)) {
-        const mLine = origHex.najiaLines[mIdx];
-        if (ELEMENT_GENERATES[mLine.branchElement] === oLine.branchElement) {
-          dynamicReasons.push(`원신동생(${mLine.lineNo}효${mLine.branch})`);
-        }
-      }
-    }
-    if (oLine.branch === shen.ripo) {
+    dynamicReasons.push(...yuanShenReasons);
+    if (isDayClashed && !isDayBroken) {
       dynamicReasons.push(isMoving ? '일충해공(沖空則實)' : '일충암동(沖空則實)');
     }
 
@@ -161,25 +199,37 @@ export function resolveLiuyaoVoid({ origHex, changedNajia, sums, pillars, shen }
     }
   }
 
-  // 변효(화공망) 판정 헬퍼
+  // 변효(화공망) 4단 분기 판정 헬퍼
   const evaluateChangedLineVoid = (oLine, cLine) => {
     const isYuepo = cLine.branch === shen.yuepo;
-    const cSeason = getSeasonalStrength(monthBranch, cLine.branchElement);
     if (isYuepo) {
-      return `화공망(化空亡→진공[眞空·완전무력]: 화월파중첩)`;
+      return '화공망(化空亡→진공[眞空·완전무력]: 변효월파)';
     }
-    const reasons = [];
-    if (cLine.branch === monthBranch) reasons.push('임월건전실');
-    if (cLine.branch === shen.ripo) reasons.push('일충해공');
-    if (cSeason === '왕(旺)' || cSeason === '상(相)') reasons.push(`왕상득기(월령${cSeason})`);
-    if (ELEMENT_GENERATES[monthEl] === cLine.branchElement) reasons.push('월건생조');
-    if (ELEMENT_GENERATES[dayEl] === cLine.branchElement || dayEl === cLine.branchElement) {
-      reasons.push('일진생부');
-    }
-    if (reasons.length > 0) {
+    const cSeason = getSeasonalStrength(monthBranch, cLine.branchElement);
+    const isYouQi =
+      cSeason === '왕(旺)' ||
+      cSeason === '상(相)' ||
+      cLine.branch === monthBranch ||
+      ELEMENT_GENERATES[monthEl] === cLine.branchElement ||
+      monthEl === cLine.branchElement;
+    const isDayClashed = cLine.branch === shen.ripo;
+    const isDayBroken = isDayClashed && !isYouQi;
+
+    if (isYouQi) {
+      const reasons = [];
+      if (cLine.branch === monthBranch) reasons.push('임월건전실');
+      if (cSeason === '왕(旺)' || cSeason === '상(相)') reasons.push(`왕상득기(월령${cSeason})`);
+      if (ELEMENT_GENERATES[monthEl] === cLine.branchElement) reasons.push('월건생조');
+      else if (monthEl === cLine.branchElement && cLine.branch !== monthBranch) {
+        reasons.push('월건비화');
+      }
+      if (isDayClashed && !isDayBroken) reasons.push('일충해공');
       return `화공망(化空亡→가공[假空·해공]: ${reasons.join('·')})`;
     }
-    return `화공망(化空亡→진공[眞空·완전무력]: 월령${cSeason})`;
+    if (isDayBroken) {
+      return '화공망(化空亡→가공[假空·지연]: 동화공망·당일일파[출공·합파대기])';
+    }
+    return '화공망(化空亡→가공[假空·출공대기]: 동화공망[출공시발현])';
   };
 
   // 복신(伏神) 전용 공망/월파 및 해파·충비노복 판정 헬퍼
@@ -586,8 +636,14 @@ export function evaluateLiurenPalaceVoid({
     } else {
       // 4. 가공(해공) vs 진공 분기
       const activeReasons = [];
-      if (orderIdx === 0 || transmissions[0] === hBranch) {
+      if (orderIdx === 0) {
         activeReasons.push('초전동공(발용)');
+      } else if (orderIdx === 2 && transmissions[0] === hBranch) {
+        activeReasons.push('말전귀결(초전동공연동)');
+      } else if (orderIdx === 1 && transmissions[0] === hBranch) {
+        activeReasons.push('중전이행(초전동공연동)');
+      } else if (orderIdx === null && transmissions[0] === hBranch) {
+        activeReasons.push(transmissions[2] === hBranch ? '초말회환발용' : '초전동공(발용)');
       }
       if (horseList.length > 0) {
         activeReasons.push(`마성동주(${horseList.join('·')})`);
@@ -624,13 +680,18 @@ export function evaluateLiurenPalaceVoid({
   if (dayKong.includes(seatEarth)) {
     if (!dayKong.includes(hBranch)) {
       const activeNotes = [];
+      if (isDayZhi) activeNotes.push('임일진(일진임함)');
+      if (isMonthZhi) activeNotes.push('임월건(월건임함)');
       if (horseList.length > 0) activeNotes.push(`마성활성(${horseList.join('·')})`);
       if (isWang || isXiang) activeNotes.push(`월령${hSeason}`);
-      if (BRANCH_INFO[hBranch].clash === hourBranch) {
+      if (hBranch !== hourBranch && BRANCH_INFO[hBranch].clash === hourBranch) {
         activeNotes.push(`점시${hourBranch}충`);
       }
-      if (BRANCH_INFO[hBranch].clash === dayBranch) {
+      if (hBranch !== dayBranch && BRANCH_INFO[hBranch].clash === dayBranch) {
         activeNotes.push(`일진${dayBranch}충`);
+      }
+      if (hBranch !== monthBranch && BRANCH_INFO[hBranch].clash === monthBranch) {
+        activeNotes.push(`월건${monthBranch}충`);
       }
       const suffix = activeNotes.length > 0 ? `·${activeNotes.join('·')}` : '';
       flags.push(`좌지공망(지반${seatEarth}空→함공·천반본체實[${hBranch}實${suffix}])`);
