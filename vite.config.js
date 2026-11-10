@@ -627,44 +627,52 @@ function seoStaticPagesPlugin() {
   };
 }
 
-export default defineConfig({
-  appType: 'spa',
-  plugins: [swissephAssetsPlugin(), selectiveCoreObfuscationPlugin(), seoStaticPagesPlugin()],
-  optimizeDeps: {
-    exclude: ['swisseph-wasm'],
-  },
-  assetsInclude: ['**/*.wasm', '**/*.data'],
-  preview: {
-    headers: {
-      'X-Content-Type-Options': 'nosniff',
-      'X-Frame-Options': 'DENY',
-      'Referrer-Policy': 'strict-origin-when-cross-origin',
+export default defineConfig(({ mode }) => {
+  const disableObfuscation = mode === 'test' || process.env.NO_OBFUSCATE === '1';
+
+  return {
+    appType: 'spa',
+    plugins: [
+      swissephAssetsPlugin(),
+      ...(!disableObfuscation ? [selectiveCoreObfuscationPlugin()] : []),
+      seoStaticPagesPlugin(),
+    ],
+    optimizeDeps: {
+      exclude: ['swisseph-wasm'],
     },
-  },
-  build: {
-    target: 'esnext',
-    sourcemap: false,
-    minify: 'terser',
-    chunkSizeWarningLimit: 3000,
-    terserOptions: {
-      compress: {
-        drop_console: true,
-        drop_debugger: true,
-        evaluate: false,
-      },
-      format: {
-        comments: false,
+    assetsInclude: ['**/*.wasm', '**/*.data'],
+    preview: {
+      headers: {
+        'X-Content-Type-Options': 'nosniff',
+        'X-Frame-Options': 'DENY',
+        'Referrer-Policy': 'strict-origin-when-cross-origin',
       },
     },
-    rollupOptions: {
-      output: {
-        manualChunks(id) {
-          const normalizedId = id.replace(/\\/g, '/');
-          if (normalizedId.includes('/node_modules/')) {
-            return 'vendor';
-          }
+    build: {
+      target: 'esnext',
+      sourcemap: false,
+      minify: 'terser',
+      chunkSizeWarningLimit: 3000,
+      terserOptions: {
+        compress: {
+          drop_console: true,
+          drop_debugger: true,
+          evaluate: false,
+        },
+        format: {
+          comments: false,
+        },
+      },
+      rollupOptions: {
+        output: {
+          manualChunks(id) {
+            const normalizedId = id.replace(/\\/g, '/');
+            if (normalizedId.includes('/node_modules/')) {
+              return 'vendor';
+            }
+          },
         },
       },
     },
-  },
+  };
 });
