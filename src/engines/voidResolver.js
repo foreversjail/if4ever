@@ -626,10 +626,10 @@ export function evaluateLiurenPalaceVoid({
       const activeNotes = [];
       if (horseList.length > 0) activeNotes.push(`마성활성(${horseList.join('·')})`);
       if (isWang || isXiang) activeNotes.push(`월령${hSeason}`);
-      if (BRANCH_INFO[hBranch].clash === hourBranch || BRANCH_INFO[seatEarth].clash === hourBranch) {
+      if (BRANCH_INFO[hBranch].clash === hourBranch) {
         activeNotes.push(`점시${hourBranch}충`);
       }
-      if (BRANCH_INFO[hBranch].clash === dayBranch || BRANCH_INFO[seatEarth].clash === dayBranch) {
+      if (BRANCH_INFO[hBranch].clash === dayBranch) {
         activeNotes.push(`일진${dayBranch}충`);
       }
       const suffix = activeNotes.length > 0 ? `·${activeNotes.join('·')}` : '';
