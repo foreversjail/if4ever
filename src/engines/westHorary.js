@@ -183,7 +183,7 @@ export const westHoraryEngine = {
       `- 점사 시각 (현지 표준시): ${s.formatted.civil} (${s.formatted.utcOffsetLabel}, 관측지: ${ctx.geo.label})`,
       `- 위도 / 경도: ${ctx.geo.latitude.toFixed(4)}° (${ctx.geo.latitude >= 0 ? 'N' : 'S'}), ${ctx.geo.longitude.toFixed(4)}° (${ctx.geo.longitude >= 0 ? 'E' : 'W'})`,
       `- 항성시 (Sidereal Time): GAST ${formatSiderealHMS(chart.gastHours)} / LAST ${formatSiderealHMS(chart.lastHours)} (RAMC ${formatDMS(chart.ramcDeg)} | 진황도경사각 ε = ${formatDMS(chart.trueObliquity)})`,
-      `- 황도 및 하우스 체계: Tropical Zodiac (회귀황도) / ${getHouseSystemName(houseSystem)} Houses / 고전 7행성 룰러십 (천문엔진: ${chart.sweActive ? 'Swiss Ephemeris WASM' : 'Astronomy Engine DE405'})`,
+      `- 황도 및 하우스 체계: Tropical Zodiac (회귀황도) / ${getHouseSystemName(houseSystem)} Houses / 고전 7행성 룰러십 (천문엔진: Astronomy Engine · Meeus Analytical)`,
       `- 차트 섹트 (Sect): ${chart.sectLabel}`,
       `- 고전 판독 전 점검사항 (Considerations): ${evaluateHoraryStrictures(chart)}`,
       ``,

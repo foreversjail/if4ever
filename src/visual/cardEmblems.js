@@ -622,7 +622,7 @@ const LENORMAND_PLATES = {
   27: `
     <!-- Envelope -->
     <rect x="34" y="118" width="112" height="72" fill="${PAPER}" stroke-width="1.8"/>
-    <polyline points="34,190 74,154 M146,190 106,154" stroke-width="1"/>
+    <path d="M34 190 L74 154 M146 190 L106 154" stroke-width="1"/>
     <polygon points="34,118 90,162 146,118" fill="${PAPER}" stroke-width="1.6"/>
     <!-- Wax seal -->
     <circle cx="90" cy="160" r="9.5" fill="currentColor"/>

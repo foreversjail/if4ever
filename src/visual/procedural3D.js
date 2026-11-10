@@ -1551,10 +1551,12 @@ export function splitYarrowStalks(arg1, arg2, arg3) {
         );
       } else {
         const globalChange = lineIdx * 3 + activeChangeIdx + 1;
+        const poolStart = ch.before ?? ch.poolBefore ?? 49;
+        const extractedCount = ch.removed ?? ch.extracted ?? 1 + (ch.remL || 0) + (ch.remR || 0);
         stage.setHudText(
           isEn
-            ? `CHANGE ${globalChange}/18 (L${lineIdx + 1}·C${activeChangeIdx + 1}): ${ch.poolBefore} → L${ch.left} + 1 + R${ch.right} · Extract ${ch.extracted} → ${ch.remaining} Left`
-            : `제 ${globalChange}/18변 (${lineIdx + 1}효 ${activeChangeIdx + 1}변): ${ch.poolBefore}책 → 좌${ch.left}·괘1·우${ch.right} · 귀기 -${ch.extracted} = ${ch.remaining}책`
+            ? `CHANGE ${globalChange}/18 (L${lineIdx + 1}·C${activeChangeIdx + 1}): ${poolStart} → L${ch.left} + 1 + R${ch.right} · Extract ${extractedCount} → ${ch.remaining} Left`
+            : `제 ${globalChange}/18변 (${lineIdx + 1}효 ${activeChangeIdx + 1}변): ${poolStart}책 → 좌${ch.left}·괘1·우${ch.right} · 귀기 -${extractedCount} = ${ch.remaining}책`
         );
       }
     }

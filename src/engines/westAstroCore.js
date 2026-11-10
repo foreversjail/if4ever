@@ -1,19 +1,29 @@
 import {
   Body,
-  Ecliptic,
+  EclipticGeoMoon,
   Equator,
+  GeoMoonState,
   GeoVector,
+  HelioState,
+  HelioVector,
   MakeTime,
   Observer,
+  RotateVector,
+  Rotation_EQJ_ECT,
+  Rotation_EQJ_EQD,
   SearchRiseSet,
   SiderealTime,
-  SunPosition,
+  SphereFromVector,
+  Vector,
   e_tilt,
 } from 'astronomy-engine';
-import SwissEph from 'swisseph-wasm';
+import { computeChironHelioEqj } from './chironElements.js';
 
 const DEG2RAD = Math.PI / 180;
 const RAD2DEG = 180 / Math.PI;
+const C_AUDAY = 173.1446326846693; // Speed of light in AU/day
+const DERIVATIVE_DT_DAYS = 30 / 1440; // ±30 minutes central finite difference
+const MOON_MEAN_INCLINATION_RAD = 5.1453964 * DEG2RAD;
 
 export function norm360(deg) {
   return ((Number(deg) % 360) + 360) % 360;
@@ -307,6 +317,7 @@ export const HOUSE_SYSTEMS = [
   { code: 'P', name: 'Placidus', label: 'Placidus (플라시두스 — 시간 비례 3등분)' },
   { code: 'R', name: 'Regiomontanus', label: 'Regiomontanus (레기오몬타누스 — 고전 호라리 표준)' },
   { code: 'W', name: 'Whole Sign', label: 'Whole Sign (홀사인 — 고전 헬레니즘 표준)' },
+  { code: 'E', name: 'Equal', label: 'Equal (이퀄 하우스 — 상승점 30° 등분)' },
   { code: 'B', name: 'Alcabitius', label: 'Alcabitius (알카비티우스 — 중세 반호 투영)' },
 ];
 
@@ -373,53 +384,16 @@ export function planetLabel(planetId) {
 }
 
 /**
- * Swiss Ephemeris WASM Singleton Loader (with graceful fallback)
+ * Computes exact UTC Julian Day (jd_ut) on the proleptic Gregorian calendar.
+ * Expects a true UTC Date (already converted by subtracting standard/historical/DST offset).
  */
-let sweInstance = null;
-let sweInitPromise = null;
-
-export async function getSwissEphSingleton() {
-  if (sweInstance) return sweInstance;
-  if (!sweInitPromise) {
-    sweInitPromise = (async () => {
-      try {
-        const swe = new SwissEph();
-        await swe.initSwissEph();
-        sweInstance = swe;
-        return swe;
-      } catch (err) {
-        console.warn('[westAstroCore] SwissEph WASM fallback to astronomy-engine:', err);
-        return null;
-      }
-    })();
-  }
-  return sweInitPromise;
-}
-
-/**
- * Computes exact UTC Julian Day (jd_ut) via Swiss Ephemeris swe_julday (or MakeTime UT fallback).
- * Expects a true UTC Date (already converted by subtracting KST 9h or historical/DST offset).
- */
-export function computeUtcJulianDay(utcDate, swe = null) {
-  if (swe && typeof swe.julday === 'function') {
-    const utcHours =
-      utcDate.getUTCHours() +
-      utcDate.getUTCMinutes() / 60 +
-      (utcDate.getUTCSeconds() + utcDate.getUTCMilliseconds() / 1000) / 3600;
-    return swe.julday(
-      utcDate.getUTCFullYear(),
-      utcDate.getUTCMonth() + 1,
-      utcDate.getUTCDate(),
-      utcHours,
-      swe.SE_GREG_CAL ?? 1
-    );
-  }
+export function computeUtcJulianDay(utcDate) {
   return MakeTime(utcDate).ut + 2451545.0;
 }
 
 /**
  * Exact Spherical Trigonometry House Cusp Calculator
- * Implements Placidus ('P'), Regiomontanus ('R'), Whole Sign ('W'), Alcabitius ('B').
+ * Implements Placidus ('P'), Regiomontanus ('R'), Whole Sign ('W'), Equal ('E'), Alcabitius ('B').
  */
 function eclipticLonFromRA(raDeg, epsRad) {
   const raRad = norm360(raDeg) * DEG2RAD;
@@ -454,10 +428,11 @@ export function computeHousesSpherical(ramcDeg, geoLatDeg, obliquityDeg, houseSy
 
   // Vertex (intersection of Prime Vertical West with Ecliptic, co-latitude = 90 - lat)
   const ramcIcRad = norm360(ramc + 180) * DEG2RAD;
+  const tanLatSafe = Math.abs(Math.tan(latRad)) < 1e-7 ? 1e-7 : Math.tan(latRad);
   const vertex = norm360(
     Math.atan2(
       Math.cos(ramcIcRad),
-      -(Math.sin(ramcIcRad) * Math.cos(epsRad) + (1 / Math.tan(latRad || 1e-7)) * Math.sin(epsRad))
+      -(Math.sin(ramcIcRad) * Math.cos(epsRad) + (1 / tanLatSafe) * Math.sin(epsRad))
     ) * RAD2DEG
   );
 
@@ -473,6 +448,13 @@ export function computeHousesSpherical(ramcDeg, geoLatDeg, obliquityDeg, houseSy
       cusps[h] = norm360(signStart + (h - 1) * 30);
     }
     return { cusps, asc, mc, dsc, ic, vertex, ramc, obliquityDeg, system: 'W' };
+  }
+
+  if (sys === 'E') {
+    for (let h = 1; h <= 12; h += 1) {
+      cusps[h] = norm360(asc + (h - 1) * 30);
+    }
+    return { cusps, asc, mc, dsc, ic, vertex, ramc, obliquityDeg, system: 'E' };
   }
 
   if (sys === 'R') {
@@ -502,14 +484,25 @@ export function computeHousesSpherical(ramcDeg, geoLatDeg, obliquityDeg, houseSy
   if (sys === 'B') {
     // Alcabitius: semi-arc of ASC trisected along celestial equator, projected via hour circles
     const sinDecAsc = Math.sin(epsRad) * Math.sin(asc * DEG2RAD);
-    const ascDiff = Math.asin(clampSin(Math.tan(latRad) * Math.tan(Math.asin(clampSin(sinDecAsc))))) * RAD2DEG;
-    const dsaAsc = 90 + ascDiff;
-    const nsaAsc = 90 - ascDiff;
+    const tanProd = Math.tan(latRad) * Math.tan(Math.asin(clampSin(sinDecAsc)));
+    if (Math.abs(tanProd) >= 0.999999) {
+      // Polar circumpolar ASC fallback: Porphyry quadrant trisection
+      const arc10To1 = norm360(asc - mc);
+      const arc1To4 = norm360(ic - asc);
+      cusps[11] = norm360(mc + arc10To1 / 3);
+      cusps[12] = norm360(mc + (2 * arc10To1) / 3);
+      cusps[2] = norm360(asc + arc1To4 / 3);
+      cusps[3] = norm360(asc + (2 * arc1To4) / 3);
+    } else {
+      const ascDiff = Math.asin(tanProd) * RAD2DEG;
+      const dsaAsc = 90 + ascDiff;
+      const nsaAsc = 90 - ascDiff;
 
-    cusps[11] = eclipticLonFromRA(ramc + dsaAsc / 3, epsRad);
-    cusps[12] = eclipticLonFromRA(ramc + (2 * dsaAsc) / 3, epsRad);
-    cusps[2] = eclipticLonFromRA(ramc + 180 - (2 * nsaAsc) / 3, epsRad);
-    cusps[3] = eclipticLonFromRA(ramc + 180 - nsaAsc / 3, epsRad);
+      cusps[11] = eclipticLonFromRA(ramc + dsaAsc / 3, epsRad);
+      cusps[12] = eclipticLonFromRA(ramc + (2 * dsaAsc) / 3, epsRad);
+      cusps[2] = eclipticLonFromRA(ramc + 180 - (2 * nsaAsc) / 3, epsRad);
+      cusps[3] = eclipticLonFromRA(ramc + 180 - nsaAsc / 3, epsRad);
+    }
     cusps[5] = norm360(cusps[11] + 180);
     cusps[6] = norm360(cusps[12] + 180);
     cusps[8] = norm360(cusps[2] + 180);
@@ -518,45 +511,104 @@ export function computeHousesSpherical(ramcDeg, geoLatDeg, obliquityDeg, houseSy
     return { cusps, asc, mc, dsc, ic, vertex, ramc, obliquityDeg, system: 'B' };
   }
 
-  // Default: Placidus ('P') — iterative semi-arc trisection (with Porphyry polar fallback)
-  if (Math.abs(latClamped) >= 66.2) {
+  // Default: Placidus ('P') — iterative semi-arc trisection with polar Porphyry fallback
+  const applyPorphyryFallback = () => {
     const arc10To1 = norm360(asc - mc);
     const arc1To4 = norm360(ic - asc);
     cusps[11] = norm360(mc + arc10To1 / 3);
     cusps[12] = norm360(mc + (2 * arc10To1) / 3);
     cusps[2] = norm360(asc + arc1To4 / 3);
     cusps[3] = norm360(asc + (2 * arc1To4) / 3);
+  };
+
+  if (Math.abs(latClamped) >= 90 - obliquityDeg) {
+    applyPorphyryFallback();
   } else {
-    const solvePlacidusDiurnal = (fraction) => {
-      let lonGuess = norm360(mc + fraction * norm360(asc - mc));
-      for (let i = 0; i < 24; i += 1) {
-        const sinDec = Math.sin(epsRad) * Math.sin(lonGuess * DEG2RAD);
-        const dec = Math.asin(clampSin(sinDec));
-        const ad = Math.asin(clampSin(Math.tan(latRad) * Math.tan(dec))) * RAD2DEG;
-        const dsa = 90 + ad;
-        const raTarget = ramc + fraction * dsa;
-        lonGuess = eclipticLonFromRA(raTarget, epsRad);
+    let polarFailure = false;
+    const cosEps = Math.cos(epsRad);
+    const sinEps = Math.sin(epsRad);
+    const raFromEclLon = (lonDeg) => {
+      const lRad = lonDeg * DEG2RAD;
+      return norm360(Math.atan2(Math.sin(lRad) * cosEps, Math.cos(lRad)) * RAD2DEG);
+    };
+
+    const solveBracketedRoot = (startLon, endLon, evalFn) => {
+      const span = norm360(endLon - startLon);
+      let lo = 0;
+      let hi = span;
+      const fLo = evalFn(norm360(startLon + lo));
+      const fHi = evalFn(norm360(startLon + hi));
+      if (!Number.isFinite(fLo) || !Number.isFinite(fHi) || fLo * fHi > 0) {
+        polarFailure = true;
+        return norm360(startLon + span * 0.5);
       }
-      return lonGuess;
+      let s = span * 0.5;
+      for (let i = 0; i < 56; i += 1) {
+        const lon = norm360(startLon + s);
+        const f = evalFn(lon);
+        if (!Number.isFinite(f)) {
+          polarFailure = true;
+          return lon;
+        }
+        if (Math.abs(f) < 1e-10 || Math.abs(hi - lo) < 1e-11) {
+          return lon;
+        }
+        if ((fLo < 0 && f < 0) || (fLo > 0 && f > 0)) {
+          lo = s;
+        } else {
+          hi = s;
+        }
+        // Numerical derivative for Newton step safeguarded by [lo, hi] bisection
+        const ds = 1e-5;
+        const fPlus = evalFn(norm360(startLon + s + ds));
+        const df = Number.isFinite(fPlus) ? (fPlus - f) / ds : 0;
+        const nextNewton = df !== 0 ? s - f / df : 0.5 * (lo + hi);
+        s = nextNewton > lo && nextNewton < hi ? nextNewton : 0.5 * (lo + hi);
+      }
+      return norm360(startLon + 0.5 * (lo + hi));
+    };
+
+    const solvePlacidusDiurnal = (fraction) => {
+      return solveBracketedRoot(mc, asc, (lonDeg) => {
+        const sinDec = sinEps * Math.sin(lonDeg * DEG2RAD);
+        const dec = Math.asin(clampSin(sinDec));
+        const tanProd = Math.tan(latRad) * Math.tan(dec);
+        if (Math.abs(tanProd) >= 0.999999 || !Number.isFinite(tanProd)) {
+          return NaN;
+        }
+        const ad = Math.asin(tanProd) * RAD2DEG;
+        const dsa = 90 + ad;
+        return shortestSignedDiff(raFromEclLon(lonDeg), ramc + fraction * dsa);
+      });
     };
 
     const solvePlacidusNocturnal = (fractionFromIc) => {
-      let lonGuess = norm360(ic - fractionFromIc * norm360(ic - asc));
-      for (let i = 0; i < 24; i += 1) {
-        const sinDec = Math.sin(epsRad) * Math.sin(lonGuess * DEG2RAD);
+      return solveBracketedRoot(asc, ic, (lonDeg) => {
+        const sinDec = sinEps * Math.sin(lonDeg * DEG2RAD);
         const dec = Math.asin(clampSin(sinDec));
-        const ad = Math.asin(clampSin(Math.tan(latRad) * Math.tan(dec))) * RAD2DEG;
+        const tanProd = Math.tan(latRad) * Math.tan(dec);
+        if (Math.abs(tanProd) >= 0.999999 || !Number.isFinite(tanProd)) {
+          return NaN;
+        }
+        const ad = Math.asin(tanProd) * RAD2DEG;
         const nsa = 90 - ad;
-        const raTarget = ramc + 180 - fractionFromIc * nsa;
-        lonGuess = eclipticLonFromRA(raTarget, epsRad);
-      }
-      return lonGuess;
+        return shortestSignedDiff(raFromEclLon(lonDeg), ramc + 180 - fractionFromIc * nsa);
+      });
     };
 
-    cusps[11] = solvePlacidusDiurnal(1 / 3);
-    cusps[12] = solvePlacidusDiurnal(2 / 3);
-    cusps[2] = solvePlacidusNocturnal(2 / 3);
-    cusps[3] = solvePlacidusNocturnal(1 / 3);
+    const c11 = solvePlacidusDiurnal(1 / 3);
+    const c12 = solvePlacidusDiurnal(2 / 3);
+    const c2 = solvePlacidusNocturnal(2 / 3);
+    const c3 = solvePlacidusNocturnal(1 / 3);
+
+    if (polarFailure || ![c11, c12, c2, c3].every(Number.isFinite)) {
+      applyPorphyryFallback();
+    } else {
+      cusps[11] = c11;
+      cusps[12] = c12;
+      cusps[2] = c2;
+      cusps[3] = c3;
+    }
   }
 
   cusps[5] = norm360(cusps[11] + 180);
@@ -823,53 +875,137 @@ export function evaluateSolarCondition(planetId, planetLon, sunLon, planetDignit
 }
 
 /**
- * Pure-JS fallback planetary calculator via astronomy-engine if WASM is unavailable
+ * Computes Apparent Geocentric Ecliptic of Date (True Equinox & True Obliquity of Date)
+ * with Precession, IAU2000B Nutation, Light-Time, and Annual Aberration included.
  */
-function calcBodyAstronomyFallback(bodyName, utcDate) {
-  const t0 = MakeTime(utcDate);
-  const dtDays = 1 / 24; // 1 hour derivative step
-  const tPlus = t0.AddDays(dtDays);
-  const tMinus = t0.AddDays(-dtDays);
+function calcApparentGeocentricPoint(bodyId, timeObj) {
+  if (bodyId === 'Moon') {
+    const moonSph = EclipticGeoMoon(timeObj);
+    return {
+      lon: norm360(moonSph.lon),
+      lat: moonSph.lat,
+      dist: moonSph.dist,
+    };
+  }
 
-  const getLonLat = (timeObj) => {
-    if (bodyName === 'Sun') {
-      const s = SunPosition(timeObj);
-      return { lon: s.elon, lat: s.elat, dist: s.vec.Length() };
+  if (bodyId === 'Chiron') {
+    const jdTt = timeObj.tt + 2451545.0;
+    const earthNow = HelioVector(Body.Earth, timeObj);
+    const chApprox = computeChironHelioEqj(jdTt);
+    const distApprox = Math.hypot(
+      chApprox.x - earthNow.x,
+      chApprox.y - earthNow.y,
+      chApprox.z - earthNow.z
+    );
+    const dtLight = distApprox / C_AUDAY;
+    const tBack = timeObj.AddDays(-dtLight);
+    // Backdating both target and Earth includes light-time and first-order annual aberration
+    const earthBack = HelioVector(Body.Earth, tBack);
+    const chBack = computeChironHelioEqj(tBack.tt + 2451545.0);
+    const vecEqj = new Vector(
+      chBack.x - earthBack.x,
+      chBack.y - earthBack.y,
+      chBack.z - earthBack.z,
+      timeObj
+    );
+    const vecEqd = RotateVector(Rotation_EQJ_EQD(timeObj), vecEqj);
+    const epsRad = e_tilt(timeObj).tobl * DEG2RAD;
+    const cosEps = Math.cos(epsRad);
+    const sinEps = Math.sin(epsRad);
+    const vecEct = new Vector(
+      vecEqd.x,
+      vecEqd.y * cosEps + vecEqd.z * sinEps,
+      -vecEqd.y * sinEps + vecEqd.z * cosEps,
+      timeObj
+    );
+    const sph = SphereFromVector(vecEct);
+    return { lon: norm360(sph.lon), lat: sph.lat, dist: sph.dist };
+  }
+
+  if (bodyId === 'TrueNode') {
+    const stateEqj = GeoMoonState(timeObj);
+    const rotEct = Rotation_EQJ_ECT(timeObj);
+    const r = RotateVector(rotEct, new Vector(stateEqj.x, stateEqj.y, stateEqj.z, timeObj));
+    const v = RotateVector(rotEct, new Vector(stateEqj.vx, stateEqj.vy, stateEqj.vz, timeObj));
+    // Orbital angular momentum h = r x v; Ascending node n = k x h = (-hy, hx, 0)
+    const hx = r.y * v.z - r.z * v.y;
+    const hy = r.z * v.x - r.x * v.z;
+    const lon = norm360(Math.atan2(hx, -hy) * RAD2DEG);
+    return { lon, lat: 0, dist: r.Length() };
+  }
+
+  if (bodyId === 'MeanNode' || bodyId === 'MeanLilith') {
+    // Meeus Astronomical Algorithms Ch. 47 high-order polynomials + Nutation in Longitude (dpsi)
+    const T = timeObj.tt / 36525.0;
+    const T2 = T * T;
+    const T3 = T2 * T;
+    const T4 = T3 * T;
+    const dpsiDeg = e_tilt(timeObj).dpsi / 3600.0;
+
+    const meanNodeMeanEq =
+      125.0445479 - 1934.1362891 * T + 0.0020754 * T2 + T3 / 467441.0 - T4 / 60616000.0;
+    if (bodyId === 'MeanNode') {
+      return { lon: norm360(meanNodeMeanEq + dpsiDeg), lat: 0, dist: 0.0025695 };
     }
-    const vec = GeoVector(Body[bodyName], timeObj, true);
-    const ecl = Ecliptic(vec);
-    return { lon: ecl.elon, lat: ecl.elat, dist: vec.Length() };
-  };
 
-  const cur = getLonLat(t0);
-  const nxt = getLonLat(tPlus);
-  const prv = getLonLat(tMinus);
-  const speedLon = shortestSignedDiff(nxt.lon, prv.lon) / (2 * dtDays);
-  const speedLat = (nxt.lat - prv.lat) / (2 * dtDays);
+    // Mean Lunar Perigee + 180° = Mean Apogee (Black Moon Lilith), projected from 5.1453964° lunar orbit onto ecliptic
+    const meanPerigee =
+      83.3532465 + 4069.0137287 * T - 0.01032 * T2 - T3 / 80053.0 + T4 / 18999000.0;
+    const meanApogeeOrbital = meanPerigee + 180.0;
+    const uRad = (meanApogeeOrbital - meanNodeMeanEq) * DEG2RAD;
+    const reducedLon =
+      meanNodeMeanEq +
+      Math.atan2(Math.sin(uRad) * Math.cos(MOON_MEAN_INCLINATION_RAD), Math.cos(uRad)) * RAD2DEG +
+      dpsiDeg;
+    return { lon: norm360(reducedLon), lat: 0, dist: 0.0027106 };
+  }
+
+  // Sun & Mercury..Pluto: Geocentric EQJ with light-time & aberration -> Equatorial of Date (EQD) -> True Ecliptic of Date (ECT)
+  const vecEqj = GeoVector(Body[bodyId], timeObj, true);
+  const vecEqd = RotateVector(Rotation_EQJ_EQD(timeObj), vecEqj);
+  const epsRad = e_tilt(timeObj).tobl * DEG2RAD;
+  const cosEps = Math.cos(epsRad);
+  const sinEps = Math.sin(epsRad);
+  const vecEct = new Vector(
+    vecEqd.x,
+    vecEqd.y * cosEps + vecEqd.z * sinEps,
+    -vecEqd.y * sinEps + vecEqd.z * cosEps,
+    timeObj
+  );
+  const sph = SphereFromVector(vecEct);
+  return {
+    lon: norm360(sph.lon),
+    lat: sph.lat,
+    dist: sph.dist,
+  };
+}
+
+/**
+ * Computes Apparent Geocentric position and instantaneous daily velocity (deg/day)
+ * via ±30-minute central finite difference with wrap-safe angular differencing.
+ */
+export function computeBodyApparentState(bodyId, timeObj) {
+  const t0 = MakeTime(timeObj);
+  const cur = calcApparentGeocentricPoint(bodyId, t0);
+  const minus = calcApparentGeocentricPoint(bodyId, t0.AddDays(-DERIVATIVE_DT_DAYS));
+  const plus = calcApparentGeocentricPoint(bodyId, t0.AddDays(+DERIVATIVE_DT_DAYS));
+
+  const speedLon = shortestSignedDiff(plus.lon, minus.lon) / (2 * DERIVATIVE_DT_DAYS);
+  const speedLat = (plus.lat - minus.lat) / (2 * DERIVATIVE_DT_DAYS);
+
+  // Also sample daily speed +6 hours ahead to distinguish Stationary Retrograde (SR) vs Stationary Direct (SD)
+  const tFut = t0.AddDays(0.25);
+  const futMinus = calcApparentGeocentricPoint(bodyId, tFut.AddDays(-DERIVATIVE_DT_DAYS));
+  const futPlus = calcApparentGeocentricPoint(bodyId, tFut.AddDays(+DERIVATIVE_DT_DAYS));
+  const futureSpeedLon = shortestSignedDiff(futPlus.lon, futMinus.lon) / (2 * DERIVATIVE_DT_DAYS);
 
   return {
-    longitude: norm360(cur.lon),
+    longitude: cur.lon,
     latitude: cur.lat,
     distanceAU: cur.dist,
     speedLon,
     speedLat,
-  };
-}
-
-function calcMeanLunarElementsFallback(jdUt) {
-  const T = (jdUt - 2451545.0) / 36525.0;
-  // Meeus ch. 47 Mean Node & Mean Perigee/Apogee (Lilith)
-  const meanNode = norm360(
-    125.0445479 - 1934.1362891 * T + 0.0020754 * T * T + (T * T * T) / 467441
-  );
-  const meanApogee = norm360(
-    83.3532465 + 4069.0137287 * T - 0.01032 * T * T - (T * T * T) / 80053 + 180
-  );
-  return {
-    meanNode,
-    meanNodeSpeed: -0.05295,
-    meanLilith: meanApogee,
-    meanLilithSpeed: 0.11140,
+    futureSpeedLon,
   };
 }
 
@@ -883,113 +1019,38 @@ export async function computeWesternChart({
   utcOffset = 9,
   houseSystem = 'P',
 }) {
-  const swe = await getSwissEphSingleton();
   const astroTime = MakeTime(utcDate);
-  const jdUt = computeUtcJulianDay(utcDate, swe);
+  const jdUt = astroTime.ut + 2451545.0;
   const jdTt = astroTime.tt + 2451545.0;
   const tilt = e_tilt(astroTime);
   const trueObliquity = tilt.tobl;
   const gastHours = SiderealTime(astroTime);
   const lastHours = ((gastHours + Number(longitude) / 15) % 24 + 24) % 24;
-  let ramcDeg = lastHours * 15;
+  const ramcDeg = lastHours * 15;
 
   const sysCode = String(houseSystem || 'P').toUpperCase();
-  let houses;
-  if (swe && typeof swe.houses === 'function') {
-    const sweH = swe.houses(jdUt, Number(latitude), Number(longitude), sysCode);
-    const cusps = new Array(13).fill(0);
-    for (let h = 1; h <= 12; h += 1) {
-      cusps[h] = norm360(sweH.cusps[h]);
-    }
-    const asc = norm360(sweH.ascmc[0]);
-    const mc = norm360(sweH.ascmc[1]);
-    ramcDeg = norm360(sweH.ascmc[2]);
-    const vertex = norm360(sweH.ascmc[3]);
-    houses = {
-      cusps,
-      asc,
-      mc,
-      dsc: norm360(asc + 180),
-      ic: norm360(mc + 180),
-      vertex,
-      ramc: ramcDeg,
-      obliquityDeg: trueObliquity,
-      system: sysCode,
-    };
-  } else {
-    houses = computeHousesSpherical(ramcDeg, latitude, trueObliquity, sysCode);
-  }
+  const houses = computeHousesSpherical(ramcDeg, latitude, trueObliquity, sysCode);
 
-  // Compute Planetary & Point Positions
+  const primaryBodyIds = [
+    'Sun',
+    'Moon',
+    'Mercury',
+    'Venus',
+    'Mars',
+    'Jupiter',
+    'Saturn',
+    'Uranus',
+    'Neptune',
+    'Pluto',
+    'Chiron',
+    'TrueNode',
+    'MeanNode',
+    'MeanLilith',
+  ];
+
   const rawBodies = {};
-  const sweBodyIds = swe
-    ? [
-        ['Sun', swe.SE_SUN],
-        ['Moon', swe.SE_MOON],
-        ['Mercury', swe.SE_MERCURY],
-        ['Venus', swe.SE_VENUS],
-        ['Mars', swe.SE_MARS],
-        ['Jupiter', swe.SE_JUPITER],
-        ['Saturn', swe.SE_SATURN],
-        ['Uranus', swe.SE_URANUS],
-        ['Neptune', swe.SE_NEPTUNE],
-        ['Pluto', swe.SE_PLUTO],
-        ['Chiron', swe.SE_CHIRON],
-        ['TrueNode', swe.SE_TRUE_NODE],
-        ['MeanNode', swe.SE_MEAN_NODE],
-        ['MeanLilith', swe.SE_MEAN_APOG],
-      ]
-    : [];
-
-  if (swe) {
-    const flags = swe.SEFLG_SWIEPH | swe.SEFLG_SPEED;
-    for (const [id, code] of sweBodyIds) {
-      const res = swe.calc_ut(jdUt, code, flags);
-      const resFuture = swe.calc_ut(jdUt + 0.25, code, flags);
-      rawBodies[id] = {
-        longitude: norm360(res[0]),
-        latitude: res[1],
-        distanceAU: res[2],
-        speedLon: res[3],
-        speedLat: res[4],
-        futureSpeedLon: resFuture[3],
-      };
-    }
-  } else {
-    for (const id of [
-      'Sun',
-      'Moon',
-      'Mercury',
-      'Venus',
-      'Mars',
-      'Jupiter',
-      'Saturn',
-      'Uranus',
-      'Neptune',
-      'Pluto',
-    ]) {
-      const r = calcBodyAstronomyFallback(id, utcDate);
-      const rFut = calcBodyAstronomyFallback(id, new Date(utcDate.getTime() + 6 * 3600000));
-      rawBodies[id] = { ...r, futureSpeedLon: rFut.speedLon };
-    }
-    const meanEls = calcMeanLunarElementsFallback(jdUt);
-    rawBodies.TrueNode = {
-      longitude: meanEls.meanNode,
-      latitude: 0,
-      distanceAU: 0.00257,
-      speedLon: meanEls.meanNodeSpeed,
-      speedLat: 0,
-      futureSpeedLon: meanEls.meanNodeSpeed,
-    };
-    rawBodies.MeanNode = { ...rawBodies.TrueNode };
-    rawBodies.MeanLilith = {
-      longitude: meanEls.meanLilith,
-      latitude: 0,
-      distanceAU: 0.00271,
-      speedLon: meanEls.meanLilithSpeed,
-      speedLat: 0,
-      futureSpeedLon: meanEls.meanLilithSpeed,
-    };
+  for (const id of primaryBodyIds) {
+    rawBodies[id] = computeBodyApparentState(id, astroTime);
   }
 
   rawBodies.SouthNode = {
@@ -1128,6 +1189,7 @@ export async function computeWesternChart({
     lastHours,
     ramcDeg,
     trueObliquity,
+    nutationLonArcsec: tilt.dpsi,
     isDiurnal,
     sunAltitudeDeg,
     sectLabel: isDiurnal
@@ -1145,7 +1207,6 @@ export async function computeWesternChart({
     bodies,
     partOfFortune,
     partOfSpirit,
-    sweActive: Boolean(swe),
   };
 }
 
@@ -1635,34 +1696,47 @@ export function analyzeAntisciaContacts(chart, maxOrbDeg = 1.5) {
 }
 
 /**
- * 16 Major Classical Fixed Stars Catalog (with J2000 tropical longitudes + Swiss Ephemeris live lookup)
+ * 18 Major Classical Fixed Stars Catalog (Hipparcos ICRS J2000 RA/Dec + Proper Motion in mas/yr)
  */
 const FIXED_STARS_CATALOG = [
-  { sweName: 'Regulus', ko: '레굴루스(Regulus · 사자의 심장)', nature: 'Mars/Jupiter', j2000Lon: 149.829 },
-  { sweName: 'Spica', ko: '스피카(Spica · 보리 이삭)', nature: 'Venus/Mars', j2000Lon: 203.841 },
-  { sweName: 'Algol', ko: '알골(Algol · 메두사의 머리)', nature: 'Saturn/Jupiter', j2000Lon: 56.166 },
-  { sweName: 'Alcyone', ko: '알키오네(Alcyone · 플레이아데스)', nature: 'Moon/Mars', j2000Lon: 59.998 },
-  { sweName: 'Aldebaran', ko: '알데바란(Aldebaran · 황소의 눈)', nature: 'Mars', j2000Lon: 69.789 },
-  { sweName: 'Antares', ko: '안타레스(Antares · 전갈의 심장)', nature: 'Mars/Jupiter', j2000Lon: 249.761 },
-  { sweName: 'Sirius', ko: '시리우스(Sirius · 천랑성)', nature: 'Jupiter/Mars', j2000Lon: 104.085 },
-  { sweName: 'Vega', ko: '베가(Vega · 직녀성)', nature: 'Venus/Mercury', j2000Lon: 285.316 },
-  { sweName: 'Fomalhaut', ko: '포말하우트(Fomalhaut · 남어성)', nature: 'Venus/Mercury', j2000Lon: 333.868 },
-  { sweName: 'Arcturus', ko: '아크투루스(Arcturus · 대각성)', nature: 'Mars/Jupiter', j2000Lon: 204.234 },
-  { sweName: 'Capella', ko: '카펠라(Capella · 오거성)', nature: 'Mars/Mercury', j2000Lon: 81.859 },
-  { sweName: 'Pollux', ko: '폴룩스(Pollux)', nature: 'Mars', j2000Lon: 113.219 },
-  { sweName: 'Castor', ko: '카스토르(Castor)', nature: 'Mercury', j2000Lon: 110.244 },
-  { sweName: 'Procyon', ko: '프로키온(Procyon · 남하삼)', nature: 'Mercury/Mars', j2000Lon: 115.792 },
-  { sweName: 'Betelgeuse', ko: '베텔게우스(Betelgeuse)', nature: 'Mars/Mercury', j2000Lon: 88.758 },
-  { sweName: 'Rigel', ko: '리겔(Rigel)', nature: 'Jupiter/Mars', j2000Lon: 76.832 },
-  { sweName: 'Vindemiatrix', ko: '빈데미아트릭스(Vindemiatrix)', nature: 'Saturn/Mercury', j2000Lon: 189.941 },
-  { sweName: 'Scheat', ko: '쉐아트(Scheat)', nature: 'Mars/Mercury', j2000Lon: 359.373 },
+  { sweName: 'Regulus', ko: '레굴루스(Regulus · 사자의 심장)', nature: 'Mars/Jupiter', raH: 10.1395303, decD: 11.967208, pmRa: -248.73, pmDec: 5.59 },
+  { sweName: 'Spica', ko: '스피카(Spica · 보리 이삭)', nature: 'Venus/Mars', raH: 13.4198840, decD: -11.161319, pmRa: -42.35, pmDec: -30.67 },
+  { sweName: 'Algol', ko: '알골(Algol · 메두사의 머리)', nature: 'Saturn/Jupiter', raH: 3.1361481, decD: 40.955648, pmRa: 2.99, pmDec: -1.66 },
+  { sweName: 'Alcyone', ko: '알키오네(Alcyone · 플레이아데스)', nature: 'Moon/Mars', raH: 3.7914108, decD: 24.105136, pmRa: 19.34, pmDec: -43.67 },
+  { sweName: 'Aldebaran', ko: '알데바란(Aldebaran · 황소의 눈)', nature: 'Mars', raH: 4.5986775, decD: 16.509302, pmRa: 63.45, pmDec: -188.94 },
+  { sweName: 'Antares', ko: '안타레스(Antares · 전갈의 심장)', nature: 'Mars/Jupiter', raH: 16.4901283, decD: -26.432003, pmRa: -12.11, pmDec: -23.30 },
+  { sweName: 'Sirius', ko: '시리우스(Sirius · 천랑성)', nature: 'Jupiter/Mars', raH: 6.7524770, decD: -16.716116, pmRa: -546.01, pmDec: -1223.07 },
+  { sweName: 'Vega', ko: '베가(Vega · 직녀성)', nature: 'Venus/Mercury', raH: 18.6156490, decD: 38.783689, pmRa: 200.94, pmDec: 286.23 },
+  { sweName: 'Fomalhaut', ko: '포말하우트(Fomalhaut · 남어성)', nature: 'Venus/Mercury', raH: 22.9608458, decD: -29.622237, pmRa: 328.95, pmDec: -164.67 },
+  { sweName: 'Arcturus', ko: '아크투루스(Arcturus · 대각성)', nature: 'Mars/Jupiter', raH: 14.2610208, decD: 19.182409, pmRa: -1093.39, pmDec: -2000.06 },
+  { sweName: 'Capella', ko: '카펠라(Capella · 오거성)', nature: 'Mars/Mercury', raH: 5.2781553, decD: 45.997991, pmRa: 75.25, pmDec: -426.89 },
+  { sweName: 'Pollux', ko: '폴룩스(Pollux)', nature: 'Mars', raH: 7.7552642, decD: 28.026199, pmRa: -626.55, pmDec: -45.80 },
+  { sweName: 'Castor', ko: '카스토르(Castor)', nature: 'Mercury', raH: 7.5766678, decD: 31.888276, pmRa: -191.45, pmDec: -145.19 },
+  { sweName: 'Procyon', ko: '프로키온(Procyon · 남하삼)', nature: 'Mercury/Mars', raH: 7.6550256, decD: 5.224988, pmRa: -714.59, pmDec: -1036.80 },
+  { sweName: 'Betelgeuse', ko: '베텔게우스(Betelgeuse)', nature: 'Mars/Mercury', raH: 5.9195294, decD: 7.407064, pmRa: 27.54, pmDec: 11.30 },
+  { sweName: 'Rigel', ko: '리겔(Rigel)', nature: 'Jupiter/Mars', raH: 5.2422978, decD: -8.201638, pmRa: 1.31, pmDec: 0.50 },
+  { sweName: 'Vindemiatrix', ko: '빈데미아트릭스(Vindemiatrix)', nature: 'Saturn/Mercury', raH: 13.0362703, decD: 10.959148, pmRa: -275.05, pmDec: -18.73 },
+  { sweName: 'Scheat', ko: '쉐아트(Scheat)', nature: 'Mars/Mercury', raH: 23.0628981, decD: 28.082787, pmRa: 187.65, pmDec: 136.93 },
 ];
 
-export async function analyzeFixedStarConjunctions(chart, maxOrbDeg = 1.5) {
-  const swe = await getSwissEphSingleton();
-  const yearsSinceJ2000 = (chart.jdUt - 2451545.0) / 365.25;
-  const precessionDeg = (yearsSinceJ2000 * 50.288) / 3600; // ~50.288"/yr
+export function computeFixedStarApparentLongitude(star, utcDate) {
+  const timeObj = MakeTime(utcDate);
+  const yrsFromJ2000 = timeObj.tt / 365.25;
+  const decRad = (star.decD + (star.pmDec / 3600000) * yrsFromJ2000) * DEG2RAD;
+  const raRad =
+    (star.raH * 15 + (star.pmRa / 3600000 / Math.cos(star.decD * DEG2RAD)) * yrsFromJ2000) *
+    DEG2RAD;
 
+  const earthState = HelioState(Body.Earth, timeObj);
+  const ux = Math.cos(decRad) * Math.cos(raRad) + earthState.vx / C_AUDAY;
+  const uy = Math.cos(decRad) * Math.sin(raRad) + earthState.vy / C_AUDAY;
+  const uz = Math.sin(decRad) + earthState.vz / C_AUDAY;
+
+  const ectVec = RotateVector(Rotation_EQJ_ECT(timeObj), new Vector(ux, uy, uz, timeObj));
+  return norm360(SphereFromVector(ectVec).lon);
+}
+
+export async function analyzeFixedStarConjunctions(chart, maxOrbDeg = 1.5) {
   const checkPoints = [
     ...CLASSICAL_SEVEN.map((id) => ({ label: planetLabel(id), lon: chart.bodies[id].longitude })),
     { label: 'ASC(상승점)', lon: chart.houses.asc },
@@ -1675,13 +1749,7 @@ export async function analyzeFixedStarConjunctions(chart, maxOrbDeg = 1.5) {
   const hits = [];
 
   for (const star of FIXED_STARS_CATALOG) {
-    let starLon = norm360(star.j2000Lon + precessionDeg);
-    if (swe) {
-      const res = swe.fixstar2_ut(star.sweName, chart.jdUt, swe.SEFLG_SWIEPH);
-      if (res && Number.isFinite(res[0])) {
-        starLon = norm360(res[0]);
-      }
-    }
+    const starLon = computeFixedStarApparentLongitude(star, chart.utcDate);
     const starZod = formatLongitudeZodiac(starLon);
 
     for (const pt of checkPoints) {

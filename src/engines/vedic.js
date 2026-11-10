@@ -78,7 +78,7 @@ function buildVedicEngineVariant({ titleKo, isPrashna }) {
         `${titleKo} (Jyotish — Lahiri Chitrapaksha Sidereal · Whole Sign · D1/D9/Vimshottari)`,
         `- 기준 구분 및 성별: ${isPrashna ? '프라슈나(Prashna · 점사 시각 기준)' : '잔마 쿤달리(Janma Kundali · 출생 네이탈 기준)'} | ${ctx.genderLabel}`,
         `- 기준 시각 및 관측지: 표준시 ${primarySolar.formatted.civil} (UTC ${primarySolar.utcDate.toISOString().replace('T', ' ').slice(0, 19)}) | 관측지: ${ctx.geo.label}`,
-        `- 적용 세차 보정 (Lahiri Ayanamsa): ${vc.ayanamsaDMS} (${vc.ayanamsa.toFixed(6)}°) | 하우스 체계: Whole Sign (Lagna Rashi = 1H) | 교점: ${vc.nodeModeLabel} | 천문 엔진: ${vc.sweActive ? 'Swiss Ephemeris WASM' : 'VSOP87/ELP2000 Analytical'}`,
+        `- 적용 세차 보정 (Lahiri Ayanamsa): ${vc.ayanamsaDMS} (${vc.ayanamsa.toFixed(6)}°) | 하우스 체계: Whole Sign (Lagna Rashi = 1H) | 교점: ${vc.nodeModeLabel} | 천문 엔진: Astronomy Engine · Lahiri Analytical`,
         ``,
         `[판창가 (Panchanga — 5대 시간 요소)]`,
         `- 1. Vara (요일) & Hora (행성시): ${panchanga.vara} | 현재 호라: ${panchanga.hora}`,

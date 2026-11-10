@@ -19,7 +19,6 @@
     "cannon-es": "^0.20.0",
     "iztro": "^2.6.3",
     "lunar-javascript": "^1.7.7",
-    "swisseph-wasm": "^0.1.0",
     "three": "^0.186.1"
   }
 }

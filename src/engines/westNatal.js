@@ -193,7 +193,7 @@ export const westNatalEngine = {
       `- 출생 시각 (UTC): ${s.utcDate.toISOString()} (JD ${chart.jdUt.toFixed(6)} UT / 진태양시 참고: ${s.formatted.trueSolar})`,
       `- 위도 / 경도: ${ctx.geo.latitude.toFixed(4)}° (${ctx.geo.latitude >= 0 ? 'N' : 'S'}), ${ctx.geo.longitude.toFixed(4)}° (${ctx.geo.longitude >= 0 ? 'E' : 'W'})`,
       `- 항성시 (Sidereal Time): GAST ${formatSiderealHMS(chart.gastHours)} / LAST ${formatSiderealHMS(chart.lastHours)} (RAMC ${formatDMS(chart.ramcDeg)} | 황도경사각 ε = ${formatDMS(chart.trueObliquity)})`,
-      `- 황도 및 하우스 시스템: Tropical Zodiac (회귀황도) / ${getHouseSystemName(houseSystem)} Houses (천문엔진: ${chart.sweActive ? 'Swiss Ephemeris WASM' : 'Astronomy Engine DE405'})`,
+      `- 황도 및 하우스 시스템: Tropical Zodiac (회귀황도) / ${getHouseSystemName(houseSystem)} Houses (천문엔진: Astronomy Engine · Meeus Analytical)`,
       `- 차트 섹트 (Sect) 및 달 위상: ${chart.sectLabel} | 달 위상: ${moonTraj.phaseName} (이각 ${formatDMS(moonTraj.elongation)}, 조도 ${moonTraj.illuminationPct.toFixed(1)}%)`,
       ``,
       `[4원소(Elements) · 3양식(Modalities) · 반구 분포 (10행성 기준)]`,

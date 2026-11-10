@@ -78,6 +78,8 @@ export function getCurrentRoute() {
 export function navigate(path = '/', { replace = false } = {}) {
   const cleanTarget = normalizePathname(path);
   const currentClean = normalizePathname(window.location.pathname);
+  const activeSearch = typeof window !== 'undefined' ? window.location.search || '' : '';
+  const targetWithSearch = `${cleanTarget}${activeSearch}`;
 
   if (currentClean === cleanTarget && !window.location.hash) {
     const route = parsePathnameRoute(cleanTarget);
@@ -86,9 +88,9 @@ export function navigate(path = '/', { replace = false } = {}) {
   }
 
   if (replace) {
-    window.history.replaceState(null, '', cleanTarget);
+    window.history.replaceState(null, '', targetWithSearch);
   } else {
-    window.history.pushState(null, '', cleanTarget);
+    window.history.pushState(null, '', targetWithSearch);
   }
 
   const route = parsePathnameRoute(cleanTarget);

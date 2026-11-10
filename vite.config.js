@@ -71,7 +71,7 @@ const SEO_ROUTES = [
     category: 'NATAL',
     nameKo: '서양 네이탈 점성술',
     nameEn: 'Western Natal Astrology',
-    desc: 'Swiss Ephemeris 정밀 천체력 기반 트로피컬 황도 10행성·노드·소행성, 플라시두스/홀사인 하우스 및 메이저·마이너 애스펙트.',
+    desc: '정밀 천문 역법 기반 트로피컬 황도 10행성·노드·키론, 플라시두스/홀사인 하우스 및 메이저·마이너 애스펙트.',
   },
   {
     id: 'west-transit',
@@ -79,7 +79,7 @@ const SEO_ROUTES = [
     category: 'NATAL',
     nameKo: '서양 트랜짓 점성술',
     nameEn: 'Western Transit & Progressions',
-    desc: '네이탈 대비 실시간 트랜짓, 세컨더리 프로그레션, 솔라 아크 디렉션 및 솔라 리턴 통합 예측 차트.',
+    desc: '네이탈 대비 실시간 트랜짓, 하우스 통과 및 접근·분리 교차 애스펙트 정밀 예측 차트.',
   },
   {
     id: 'vedic-natal',
@@ -87,7 +87,7 @@ const SEO_ROUTES = [
     category: 'NATAL',
     nameKo: '인도 베딕 네이탈',
     nameEn: 'Vedic Jyotish Natal',
-    desc: '라히리 아야남사 항성황도 라시(D1)·나밤샤(D9)·다샴샤(D10), 27 낙샤트라 파다, 빔쇼타리 다샤 및 아쉬타카바르가.',
+    desc: '라히리 아야남사 항성황도 라시(D1)·나밤샤(D9), 27 낙샤트라 파다, 빔쇼타리 다샤 및 요가 판독.',
   },
   // HORARY (01 ~ 05)
   {
@@ -308,7 +308,7 @@ function preTransformNonAsciiOnly(code) {
     ) {
       const terms = [];
       for (let i = 0; i < node.quasis.length; i += 1) {
-        const qVal = node.quasis[i].value.cooked ?? node.quasis[i].value.raw;
+        const qVal = node.quasis[i].value.cooked ?? node.quasis[i].raw;
         if (qVal.length > 0 || (node.quasis.length === 1 && terms.length === 0)) {
           terms.push(JSON.stringify(qVal));
         }
@@ -436,25 +436,6 @@ function replaceHeadSeo(html, { title, description, canonicalUrl, jsonLdObj }) {
   return out;
 }
 
-function swissephAssetsPlugin() {
-  return {
-    name: 'swisseph-wasm-assets',
-    generateBundle() {
-      const wasmDir = path.resolve(process.cwd(), 'node_modules/swisseph-wasm/wasm');
-      for (const fileName of ['swisseph.wasm', 'swisseph.data']) {
-        const fullPath = path.join(wasmDir, fileName);
-        if (fs.existsSync(fullPath)) {
-          this.emitFile({
-            type: 'asset',
-            fileName: `wasm/${fileName}`,
-            source: fs.readFileSync(fullPath),
-          });
-        }
-      }
-    },
-  };
-}
-
 function selectiveCoreObfuscationPlugin() {
   return {
     name: 'selective-core-obfuscation',
@@ -466,6 +447,7 @@ function selectiveCoreObfuscationPlugin() {
       const cleanId = id.split('?')[0].replace(/\\/g, '/');
       if (
         cleanId.includes('/node_modules/') ||
+        cleanId.includes('/src/data/') ||
         !SRC_OBFUSCATION_PATH_RE.test(cleanId) ||
         !/\.[cm]?js$/i.test(cleanId)
       ) {
@@ -553,6 +535,15 @@ function seoStaticPagesPlugin() {
         fs.unlinkSync(legacyRedirectsPath);
       }
 
+      // 2.5 Mirror public/manual.html into dist/manual/index.html as well so both /manual.html#id and /manual#id work
+      const builtManualPath = path.join(outDir, 'manual.html');
+      if (fs.existsSync(builtManualPath)) {
+        const manualHtml = fs.readFileSync(builtManualPath, 'utf8');
+        const manualDir = path.join(outDir, 'manual');
+        fs.mkdirSync(manualDir, { recursive: true });
+        fs.writeFileSync(path.join(manualDir, 'index.html'), manualHtml, 'utf8');
+      }
+
       // 3. Generate dedicated static HTML for each of the 26 clean URLs (/saju, /tarot, /liuyao, ...)
       for (const route of SEO_ROUTES) {
         const canonicalUrl = `${SITE_ORIGIN}/${route.id}`;
@@ -616,6 +607,7 @@ function seoStaticPagesPlugin() {
       // 4. Generate sitemap.xml with clean URLs (no /#/)
       const sitemapUrls = [
         `  <url>\n    <loc>${SITE_ORIGIN}/</loc>\n    <lastmod>${todayIso}</lastmod>\n    <changefreq>weekly</changefreq>\n    <priority>1.0</priority>\n  </url>`,
+        `  <url>\n    <loc>${SITE_ORIGIN}/manual.html</loc>\n    <lastmod>${todayIso}</lastmod>\n    <changefreq>weekly</changefreq>\n    <priority>0.9</priority>\n  </url>`,
         ...SEO_ROUTES.map(
           (route) =>
             `  <url>\n    <loc>${SITE_ORIGIN}/${route.id}</loc>\n    <lastmod>${todayIso}</lastmod>\n    <changefreq>weekly</changefreq>\n    <priority>0.8</priority>\n  </url>`
@@ -627,20 +619,60 @@ function seoStaticPagesPlugin() {
   };
 }
 
+function offlineServiceWorkerPlugin() {
+  let outDir = 'dist';
+  return {
+    name: 'if4ever-offline-sw',
+    apply: 'build',
+    configResolved(resolved) {
+      outDir = path.resolve(resolved.root, resolved.build.outDir);
+    },
+    closeBundle() {
+      const assetsDir = path.join(outDir, 'assets');
+      const assetUrls = ['/', '/index.html', '/manual.html'];
+      if (fs.existsSync(path.join(outDir, 'favicon.svg'))) {
+        assetUrls.push('/favicon.svg');
+      }
+      if (fs.existsSync(assetsDir)) {
+        for (const name of fs.readdirSync(assetsDir)) {
+          if (/\.(js|css|json)$/i.test(name)) {
+            assetUrls.push(`/assets/${name}`);
+          }
+        }
+      }
+      const cardsDir = path.join(outDir, 'cards');
+      const walkCards = (dir) => {
+        if (!fs.existsSync(dir)) return;
+        for (const ent of fs.readdirSync(dir, { withFileTypes: true })) {
+          const full = path.join(dir, ent.name);
+          if (ent.isDirectory()) {
+            walkCards(full);
+          } else if (/\.(jpg|jpeg|png|webp|svg)$/i.test(ent.name)) {
+            const rel = path.relative(outDir, full).replace(/\\/g, '/');
+            assetUrls.push(`/${rel}`);
+          }
+        }
+      };
+      walkCards(cardsDir);
+      const cacheTag = `if4ever-offline-${Date.now().toString(36)}`;
+      const swSource = `const CACHE_NAME=${JSON.stringify(cacheTag)};const PRECACHE=${JSON.stringify(
+        assetUrls
+      )};self.addEventListener("install",e=>{self.skipWaiting();e.waitUntil(caches.open(CACHE_NAME).then(c=>c.addAll(PRECACHE)))});self.addEventListener("activate",e=>{e.waitUntil(caches.keys().then(ks=>Promise.all(ks.filter(k=>k!==CACHE_NAME).map(k=>caches.delete(k)))).then(()=>self.clients.claim()))});self.addEventListener("fetch",e=>{if(e.request.method!=="GET")return;const u=new URL(e.request.url);if(u.origin!==self.location.origin)return;e.respondWith(caches.open(CACHE_NAME).then(async c=>{const hit=(await c.match(u.pathname,{ignoreVary:true}))||(await c.match(e.request,{ignoreVary:true}));if(hit)return hit;try{const res=await fetch(e.request);if(res&&res.ok)c.put(u.pathname,res.clone());return res;}catch(err){if(e.request.mode==="navigate")return(await c.match("/index.html",{ignoreVary:true}))||Response.error();throw err;}}))});\n`;
+      fs.writeFileSync(path.join(outDir, 'sw.js'), swSource, 'utf8');
+    },
+  };
+}
+
 export default defineConfig(({ mode }) => {
   const disableObfuscation = mode === 'test' || process.env.NO_OBFUSCATE === '1';
 
   return {
     appType: 'spa',
     plugins: [
-      swissephAssetsPlugin(),
-      ...(!disableObfuscation ? [selectiveCoreObfuscationPlugin()] : []),
-      seoStaticPagesPlugin(),
+      ...(!disableObfuscation
+        ? [selectiveCoreObfuscationPlugin(), seoStaticPagesPlugin(), offlineServiceWorkerPlugin()]
+        : [offlineServiceWorkerPlugin()]),
     ],
-    optimizeDeps: {
-      exclude: ['swisseph-wasm'],
-    },
-    assetsInclude: ['**/*.wasm', '**/*.data'],
     preview: {
       headers: {
         'X-Content-Type-Options': 'nosniff',
@@ -664,14 +696,21 @@ export default defineConfig(({ mode }) => {
         },
       },
       rollupOptions: {
-        output: {
-          manualChunks(id) {
-            const normalizedId = id.replace(/\\/g, '/');
-            if (normalizedId.includes('/node_modules/')) {
-              return 'vendor';
+        output: disableObfuscation
+          ? {
+              inlineDynamicImports: true,
             }
-          },
-        },
+            : {
+              manualChunks(id) {
+                const normalizedId = id.replace(/\\/g, '/');
+                if (normalizedId.includes('/src/data/offlineCities')) {
+                  return 'offline-cities';
+                }
+                if (normalizedId.includes('/node_modules/')) {
+                  return 'vendor';
+                }
+              },
+            },
       },
     },
   };

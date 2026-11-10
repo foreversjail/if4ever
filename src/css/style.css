@@ -545,18 +545,18 @@ input[type="time"].input-mono::-webkit-date-and-time-value {
   overflow-wrap: break-word;
 }
 
-.nominatim-results {
+.city-search-results {
   display: flex;
   flex-direction: column;
   border: 1px solid var(--border);
   background-color: var(--bg);
 }
 
-.nominatim-results:empty {
+.city-search-results:empty {
   display: none;
 }
 
-.nominatim-item {
+.city-search-item {
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -573,20 +573,20 @@ input[type="time"].input-mono::-webkit-date-and-time-value {
   min-width: 0;
 }
 
-.nominatim-item > span:first-child {
+.city-search-item > span:first-child {
   min-width: 0;
   overflow-wrap: anywhere;
 }
 
-.nominatim-item:last-child {
+.city-search-item:last-child {
   border-bottom: none;
 }
 
-.nominatim-item:hover {
+.city-search-item:hover {
   background-color: var(--surface-subtle);
 }
 
-.nominatim-coords {
+.city-search-coords {
   color: var(--muted);
   white-space: nowrap;
 }
@@ -1464,14 +1464,14 @@ input[type="time"].input-mono::-webkit-date-and-time-value {
     width: 100%;
   }
 
-  .nominatim-item {
+  .city-search-item {
     flex-direction: column;
     align-items: flex-start;
     gap: 3px;
     padding: 8px 10px;
   }
 
-  .nominatim-coords {
+  .city-search-coords {
     white-space: normal;
   }
 

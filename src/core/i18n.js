@@ -3,9 +3,29 @@
  */
 
 export const SUPPORTED_LANGS = ['ko', 'en'];
+export const LANG_STORAGE_KEY = 'if4ever.lang';
+
+/**
+ * Detects default UI language from browser preferences:
+ * - Korean ('ko', 'ko-KR', etc.) -> 'ko'
+ * - All other browser languages -> 'en'
+ */
+export function detectBrowserDefaultLang() {
+  if (typeof navigator === 'undefined') return 'ko';
+  const langs =
+    Array.isArray(navigator.languages) && navigator.languages.length > 0
+      ? navigator.languages
+      : [navigator.language || navigator.userLanguage || ''];
+  const primary = String(langs[0] || '').trim().toLowerCase();
+  if (!primary) return 'en';
+  return primary === 'ko' || primary.startsWith('ko-') || primary.startsWith('ko_') ? 'ko' : 'en';
+}
 
 export function normalizeLang(raw) {
-  return String(raw || '').toLowerCase() === 'en' ? 'en' : 'ko';
+  const val = String(raw || '').trim().toLowerCase();
+  if (val === 'ko' || val.startsWith('ko-') || val.startsWith('ko_')) return 'ko';
+  if (val === 'en' || val.startsWith('en-') || val.startsWith('en_')) return 'en';
+  return detectBrowserDefaultLang();
 }
 
 export const CITY_NAMES_EN = {
@@ -120,7 +140,7 @@ export const ENGINE_I18N_META = {
   'west-natal': {
     schoolEn: 'Tropical · Placidus · Classical Dignities',
     descriptionEn:
-      'Swiss Ephemeris positions & speeds for 10 planets, Chiron, Nodes, Lilith & Part of Fortune, 12 houses, essential dignities, and major/minor aspects',
+      'High-precision apparent geocentric positions & speeds for 10 planets, Chiron, Nodes, Lilith & Part of Fortune, 12 houses, essential dignities, and major/minor aspects',
   },
   'west-transit': {
     schoolEn: 'Tropical · Placidus · Cross-Aspects (≤3°)',
@@ -399,6 +419,7 @@ const EXACT_SLOT_TEXT_EN = new Map([
   ['Placidus (플라시두스 — 시간 비례 3등분)', 'Placidus (Time-Proportional Trisection)'],
   ['Regiomontanus (레기오몬타누스 — 고전 호라리 표준)', 'Regiomontanus (Classical Horary Standard)'],
   ['Whole Sign (홀사인 — 고전 헬레니즘 표준)', 'Whole Sign (Classical Hellenistic Standard)'],
+  ['Equal (이퀄 하우스 — 상승점 30° 등분)', 'Equal (30° from Ascendant)'],
   ['Alcabitius (알카비티우스 — 중세 반호 투영)', 'Alcabitius (Medieval Semi-Arc)'],
   ['인도 베딕 점성술(Jyotish) — Lahiri 항성황도 · Whole Sign · D1/D9 · Vimshottari 설정', 'Vedic Jyotish Settings — Lahiri Sidereal · Whole Sign · D1/D9 · Vimshottari'],
   ['프라슈나 점사 시각 Now 즉시 갱신', 'Set Prashna Time to Now'],

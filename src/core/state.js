@@ -1,9 +1,12 @@
 import { generateCryptoSeed } from './entropy.js';
+import { findPresetCityById, resolveIanaUtcOffset } from './geo.js';
+import { detectBrowserDefaultLang, LANG_STORAGE_KEY } from './i18n.js';
 
 const STORAGE_KEYS = {
   STATE: 'if4ever.state.v2',
   CART: 'if4ever.cart.v2',
   PROFILES: 'if4ever.profiles.v1',
+  LANG: LANG_STORAGE_KEY,
 };
 
 function pad2(n) {
@@ -37,6 +40,24 @@ function safeWriteJson(key, value) {
   }
 }
 
+function safeReadRaw(key) {
+  if (typeof window === 'undefined' || !window.localStorage) return null;
+  try {
+    return window.localStorage.getItem(key);
+  } catch {
+    return null;
+  }
+}
+
+function safeWriteRaw(key, value) {
+  if (typeof window === 'undefined' || !window.localStorage) return;
+  try {
+    window.localStorage.setItem(key, String(value));
+  } catch {
+    // Ignore storage restrictions
+  }
+}
+
 const initialNow = getNowDateTimeStrings();
 const savedState = safeReadJson(STORAGE_KEYS.STATE, safeReadJson('if4ever.state.v1', {}));
 const savedCart = safeReadJson(STORAGE_KEYS.CART, safeReadJson('if4ever.cart.v1', []));
@@ -45,8 +66,23 @@ const savedProfiles = safeReadJson(STORAGE_KEYS.PROFILES, []);
 const VALID_TIME_BASES = ['natal', 'horary', 'seed'];
 const VALID_LANGS = ['ko', 'en'];
 
+const explicitStoredLang = safeReadRaw(STORAGE_KEYS.LANG);
+const hasExplicitLang =
+  VALID_LANGS.includes(explicitStoredLang) ||
+  (Boolean(savedState.langExplicit) && VALID_LANGS.includes(savedState.lang));
+
+const initialLang = VALID_LANGS.includes(explicitStoredLang)
+  ? explicitStoredLang
+  : Boolean(savedState.langExplicit) && VALID_LANGS.includes(savedState.lang)
+  ? savedState.lang
+  : detectBrowserDefaultLang();
+
+const initialPresetId = savedState.geo?.presetCityId ?? 'kr-seoul';
+const initialPresetCity = findPresetCityById(initialPresetId);
+
 const state = {
-  lang: VALID_LANGS.includes(savedState.lang) ? savedState.lang : 'ko',
+  lang: initialLang,
+  langExplicit: hasExplicitLang,
   controlsCollapsed: Boolean(savedState.controlsCollapsed ?? false),
   visualStageCollapsed: Boolean(savedState.visualStageCollapsed ?? false),
   cartDrawerOpen: false,
@@ -74,9 +110,9 @@ const state = {
     ? savedState.ziHourMode
     : 'yajasi',
 
-  // Row 2: Dual Geographic Info (Method A + B + Manual)
+  // Row 2: Dual Geographic Info + IANA Timezone (Method A + Offline DB B + Manual)
   geo: {
-    presetCityId: savedState.geo?.presetCityId ?? 'kr-seoul',
+    presetCityId: initialPresetId,
     label: savedState.geo?.label || '서울특별시 (중구·종로)',
     latitude: Number.isFinite(Number(savedState.geo?.latitude))
       ? Number(savedState.geo.latitude)
@@ -87,6 +123,10 @@ const state = {
     utcOffset: Number.isFinite(Number(savedState.geo?.utcOffset))
       ? Number(savedState.geo.utcOffset)
       : 9,
+    ianaTz:
+      typeof savedState.geo?.ianaTz === 'string'
+        ? savedState.geo.ianaTz
+        : initialPresetCity?.ianaTz ?? (initialPresetId === 'kr-seoul' ? 'Asia/Seoul' : ''),
   },
 
   // Row 3: Question & Prompt Template Preset
@@ -109,6 +149,21 @@ const state = {
     ? savedProfiles.filter((p) => p && typeof p.id === 'string' && typeof p.name === 'string')
     : [],
 };
+
+/**
+ * Keeps `state.geo.utcOffset` synchronized with the active date/time when an IANA timezone is set.
+ * (`Asia/Seoul` remains nominal `9` so `solarTime.js` applies KASI historical UTC+8.5 & Summer Time rules.)
+ */
+function syncActiveIanaUtcOffset() {
+  if (!state.geo.ianaTz) return;
+  const activeTime = state.timeBasis === 'natal' ? state.natal : state.horary;
+  state.geo.utcOffset = resolveIanaUtcOffset(
+    state.geo.ianaTz,
+    activeTime.date,
+    activeTime.time,
+    state.geo.utcOffset
+  );
+}
 
 /**
  * Automatically aligns Lenormand (#28 Gentleman / #29 Lady) and Kipper (#01 Main Male / #02 Main Female)
@@ -177,6 +232,7 @@ function hydrateFromUrlQuery() {
   const lat = params.get('lat');
   const lon = params.get('lon');
   const tz = params.get('tz');
+  const itz = params.get('itz') || params.get('tzId');
   const loc = params.get('loc');
   const city = params.get('city');
   const q = params.get('q');
@@ -186,6 +242,8 @@ function hydrateFromUrlQuery() {
 
   if (VALID_LANGS.includes(String(langParam || '').toLowerCase())) {
     state.lang = String(langParam).toLowerCase();
+    state.langExplicit = true;
+    safeWriteRaw(STORAGE_KEYS.LANG, state.lang);
   }
   if (/^\d{4}-\d{2}-\d{2}$/.test(nd || '')) state.natal.date = nd;
   if (/^\d{2}:\d{2}(:\d{2})?$/.test(nt || '')) {
@@ -216,6 +274,18 @@ function hydrateFromUrlQuery() {
   if (loc) state.geo.label = loc;
   if (city) state.geo.presetCityId = city;
 
+  if (itz !== null) {
+    state.geo.ianaTz = itz.trim();
+    if (state.geo.ianaTz && tz === null) {
+      syncActiveIanaUtcOffset();
+    }
+  } else if (city && findPresetCityById(city)) {
+    state.geo.ianaTz = findPresetCityById(city).ianaTz || '';
+    if (tz === null) syncActiveIanaUtcOffset();
+  } else if ((lat !== null || lon !== null || tz !== null) && (!city || city === 'custom')) {
+    state.geo.ianaTz = '';
+  }
+
   if (q !== null) state.prompt.question = q;
   if (pr) state.prompt.preset = pr;
   if (cartParam) {
@@ -228,12 +298,26 @@ function hydrateFromUrlQuery() {
 }
 
 hydrateFromUrlQuery();
+syncActiveIanaUtcOffset();
+
+// Sync cross-tab language changes (e.g. if user switches language in manual.html)
+if (typeof window !== 'undefined' && window.addEventListener) {
+  window.addEventListener('storage', (e) => {
+    if (e.key === STORAGE_KEYS.LANG && VALID_LANGS.includes(e.newValue)) {
+      if (state.lang !== e.newValue) {
+        state.lang = e.newValue;
+        state.langExplicit = true;
+        notify({ reason: 'lang' });
+      }
+    }
+  });
+}
 
 const listeners = new Set();
 
 function persistState() {
   safeWriteJson(STORAGE_KEYS.STATE, {
-    lang: state.lang,
+    ...(state.langExplicit ? { lang: state.lang, langExplicit: true } : {}),
     controlsCollapsed: state.controlsCollapsed,
     visualStageCollapsed: state.visualStageCollapsed,
     timeBasis: state.timeBasis,
@@ -287,7 +371,12 @@ export function setDirectoryFilter(category) {
 
 export function setLanguage(nextLang) {
   const normalized = String(nextLang || '').toLowerCase() === 'en' ? 'en' : 'ko';
-  if (state.lang === normalized) return state.lang;
+  state.langExplicit = true;
+  safeWriteRaw(STORAGE_KEYS.LANG, normalized);
+  if (state.lang === normalized) {
+    persistState();
+    return state.lang;
+  }
   state.lang = normalized;
   persistState();
   notify({ reason: 'lang' });
@@ -312,6 +401,7 @@ export function updateTimeConfig(patch) {
   if (patch.horary) state.horary = { ...state.horary, ...patch.horary };
   if (patch.useTrueSolarTime !== undefined) state.useTrueSolarTime = Boolean(patch.useTrueSolarTime);
   if (patch.ziHourMode) state.ziHourMode = patch.ziHourMode;
+  syncActiveIanaUtcOffset();
   persistState();
   notify({ reason: genderChanged ? 'gender' : 'time' });
 }
@@ -321,6 +411,7 @@ export function rollNewSeed() {
   const now = getNowDateTimeStrings();
   state.seed = freshSeed;
   state.horary = { date: now.date, time: now.time };
+  syncActiveIanaUtcOffset();
   persistState();
   notify({ reason: 'seedRoll', animate: true });
   return freshSeed;
@@ -337,8 +428,33 @@ export function setSeedValue(rawSeed) {
 export function refreshHoraryNow() {
   const now = getNowDateTimeStrings();
   state.horary = { date: now.date, time: now.time };
+  syncActiveIanaUtcOffset();
   notify({ reason: 'horaryNow' });
   return now;
+}
+
+function syncUrlGeoParams() {
+  if (typeof window === 'undefined' || !window.history?.replaceState) return;
+  try {
+    const params = new URLSearchParams(window.location.search);
+    params.set('lat', String(state.geo.latitude));
+    params.set('lon', String(state.geo.longitude));
+    params.set('tz', String(state.geo.utcOffset));
+    if (state.geo.ianaTz) {
+      params.set('itz', state.geo.ianaTz);
+      params.set('tzId', state.geo.ianaTz);
+    } else {
+      params.delete('itz');
+      params.delete('tzId');
+    }
+    params.set('loc', state.geo.label || '');
+    params.set('city', state.geo.presetCityId || 'custom');
+    const pathname = window.location.pathname || '/';
+    const hash = window.location.hash || '';
+    window.history.replaceState(window.history.state, '', `${pathname}?${params.toString()}${hash}`);
+  } catch {
+    // Ignore History API restrictions
+  }
 }
 
 export function updateGeoConfig(patch) {
@@ -348,8 +464,13 @@ export function updateGeoConfig(patch) {
     latitude: patch.latitude !== undefined ? Number(patch.latitude) : state.geo.latitude,
     longitude: patch.longitude !== undefined ? Number(patch.longitude) : state.geo.longitude,
     utcOffset: patch.utcOffset !== undefined ? Number(patch.utcOffset) : state.geo.utcOffset,
+    ianaTz: patch.ianaTz !== undefined ? String(patch.ianaTz || '') : state.geo.ianaTz || '',
   };
+  if (patch.ianaTz && patch.utcOffset === undefined) {
+    syncActiveIanaUtcOffset();
+  }
   persistState();
+  syncUrlGeoParams();
   notify({ reason: 'geo' });
 }
 
@@ -470,10 +591,20 @@ export function loadProfileById(profileId) {
     state.ziHourMode = found.ziHourMode;
   }
   if (found.geo) {
-    state.geo = { ...state.geo, ...found.geo };
+    const presetCity = found.geo.presetCityId ? findPresetCityById(found.geo.presetCityId) : null;
+    state.geo = {
+      ...state.geo,
+      ...found.geo,
+      ianaTz:
+        typeof found.geo.ianaTz === 'string'
+          ? found.geo.ianaTz
+          : presetCity?.ianaTz || '',
+    };
+    syncActiveIanaUtcOffset();
   }
 
   persistState();
+  syncUrlGeoParams();
   notify({ reason: 'profileLoaded', profileId });
   return found;
 }
@@ -488,14 +619,12 @@ export function deleteProfileById(profileId) {
 }
 
 /**
- * Builds a clean, serverless Shareable URL (without /#/) encoding Spatio-Temporal, Seed, Geo, Question & Cart state.
+ * Builds a clean, serverless Shareable URL (without /#/) encoding Spatio-Temporal, Seed, Geo, IANA TZ, Question & Cart state.
  */
 export function buildShareableUrl() {
   if (typeof window === 'undefined') return '';
   const params = new URLSearchParams();
-  if (state.lang === 'en') {
-    params.set('lang', 'en');
-  }
+  params.set('lang', state.lang);
   params.set('nd', state.natal.date);
   params.set('nt', state.natal.time);
   params.set('hd', state.horary.date);
@@ -508,6 +637,10 @@ export function buildShareableUrl() {
   params.set('lat', String(state.geo.latitude));
   params.set('lon', String(state.geo.longitude));
   params.set('tz', String(state.geo.utcOffset));
+  if (state.geo.ianaTz) {
+    params.set('itz', state.geo.ianaTz);
+    params.set('tzId', state.geo.ianaTz);
+  }
   params.set('loc', state.geo.label);
   params.set('city', state.geo.presetCityId || 'custom');
   if (state.prompt.question) params.set('q', state.prompt.question);

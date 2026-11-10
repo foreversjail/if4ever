@@ -3,7 +3,9 @@ import {
   detectGpsLocation,
   findPresetCityById,
   KOREA_CITIES,
-  searchNominatim,
+  preloadOfflineCityDb,
+  resolveIanaUtcOffset,
+  searchOfflineCities,
   WORLD_CITIES,
 } from './core/geo.js';
 import {
@@ -34,7 +36,6 @@ import {
   parseDateAndTimeStrings,
 } from './core/solarTime.js';
 import {
-  buildShareableUrl,
   clearCart,
   deleteProfileById,
   getEngineOptions,
@@ -98,11 +99,14 @@ function showToast(message) {
 function getActiveBasisSolarSnapshot(state) {
   const activeTime = state.timeBasis === 'natal' ? state.natal : state.horary;
   const parts = parseDateAndTimeStrings(activeTime.date, activeTime.time);
+  const effectiveUtcOffset = state.geo.ianaTz
+    ? resolveIanaUtcOffset(state.geo.ianaTz, activeTime.date, activeTime.time, state.geo.utcOffset)
+    : state.geo.utcOffset;
   return calculateSolarTime({
     ...parts,
     latitude: state.geo.latitude,
     longitude: state.geo.longitude,
-    utcOffset: state.geo.utcOffset,
+    utcOffset: effectiveUtcOffset,
     useTrueSolarTime: state.useTrueSolarTime,
     ziHourMode: state.ziHourMode,
   });
@@ -138,12 +142,20 @@ function syncStaticI18nDOM(state) {
     brandLogo.title = isEn ? 'Return to Directory' : '디렉토리 메뉴판으로 이동';
   }
 
-  const shareBtn = document.getElementById('btn-share-url-top');
-  if (shareBtn) {
-    shareBtn.textContent = isEn ? '🔗 Share URL' : '🔗 URL 공유';
-    shareBtn.title = isEn
-      ? 'Copy shareable URL with current time, geo, seed, and bundle settings'
-      : '현재 시공간·지리·시드·장바구니 설정이 담긴 공유 URL 복사';
+  const manualTopBtn = document.getElementById('btn-manual-top');
+  if (manualTopBtn) {
+    manualTopBtn.textContent = isEn ? '📖 Manual' : '📖 매뉴얼 보기';
+    manualTopBtn.title = isEn
+      ? 'Open IF4EVER User Guide & 26 Divination Systems Archive Manual'
+      : 'IF4EVER 전체 사용법 및 26대 점술 체계 판독 매뉴얼 보기';
+  }
+
+  const wsManualBtn = document.getElementById('btn-workspace-manual');
+  if (wsManualBtn) {
+    wsManualBtn.textContent = isEn ? '📖 Manual' : '📖 매뉴얼 보기';
+    wsManualBtn.title = isEn
+      ? 'Jump to this divination system’s detailed section in the Archive Manual'
+      : '이 점술 체계의 상세 해설 및 판독 매뉴얼 보기';
   }
 
   const langBtn = document.getElementById('btn-lang-toggle');
@@ -261,7 +273,7 @@ function syncStaticI18nDOM(state) {
     });
   }
 
-  // ROW 02: Geography Preset Select + Search
+  // ROW 02: Geography Preset Select + Offline Multilingual City Search
   const geoPresetTag = document.querySelector('.geo-method-preset .field-tag');
   if (geoPresetTag) geoPresetTag.textContent = isEn ? 'A Preset' : 'A 내장';
 
@@ -270,8 +282,8 @@ function syncStaticI18nDOM(state) {
     const customOpt = citySelect.querySelector('option[value="custom"]');
     if (customOpt) {
       customOpt.textContent = isEn
-        ? '-- Manual Coordinates / External Search --'
-        : '-- 수동 좌표 / 외부 검색 위치 --';
+        ? '-- Manual Coordinates / Searched City --'
+        : '-- 수동 좌표 / 도시 검색 위치 --';
     }
     const optgroups = citySelect.querySelectorAll('optgroup');
     if (optgroups[0]) {
@@ -303,16 +315,16 @@ function syncStaticI18nDOM(state) {
   const geoSearchTag = document.querySelector('.geo-method-search .field-tag');
   if (geoSearchTag) geoSearchTag.textContent = isEn ? 'B Search' : 'B 검색';
 
-  const nomInput = document.getElementById('input-nominatim-query');
-  if (nomInput) {
-    nomInput.placeholder = isEn
-      ? 'Enter city or address, then press Enter (OpenStreetMap Nominatim)'
-      : '도시·주소 입력 후 Enter (OpenStreetMap Nominatim)';
+  const citySearchInput = document.getElementById('input-city-query');
+  if (citySearchInput) {
+    citySearchInput.placeholder = isEn
+      ? 'Search world cities or Korean districts (e.g. Gangnam, Suwon, Zurich, São Paulo)'
+      : '전국 시·군·구 및 세계 도시 검색 (예: 광주, 고성, 해운대, Zurich)';
   }
 
-  const nomBtn = document.getElementById('btn-nominatim-search');
-  if (nomBtn && !nomBtn.disabled) {
-    nomBtn.textContent = isEn ? 'Search' : '검색';
+  const citySearchBtn = document.getElementById('btn-city-search');
+  if (citySearchBtn && !citySearchBtn.disabled) {
+    citySearchBtn.textContent = isEn ? 'Search' : '검색';
   }
 
   // ROW 03: Question & Prompt Presets
@@ -438,6 +450,13 @@ function syncStaticI18nDOM(state) {
       ? 'All astronomical, metaphysical, and oracle computations and saved profiles run 100% locally in your browser with zero server transmission.'
       : '모든 천문·역학·오라클 연산 및 프로필 데이터는 외부 서버 전송 없이 브라우저 내부에서만 처리됩니다.';
   }
+
+  const footerAttr = document.getElementById('footer-data-attribution');
+  if (footerAttr) {
+    footerAttr.textContent = isEn
+      ? ' · City & Timezone Data: GeoNames (CC-BY 4.0) · Ephemeris: astronomy-engine (MIT)'
+      : ' · 도시·타임존 데이터 출처: GeoNames (CC-BY 4.0) · 천문 엔진: astronomy-engine (MIT)';
+  }
 }
 
 /**
@@ -449,19 +468,6 @@ function bindGlobalHeaderEvents() {
     e.preventDefault();
     navigate('/');
   });
-
-  const handleShareUrlCopy = async () => {
-    const s = getState();
-    const shareUrl = buildShareableUrl();
-    await copyToClipboard(shareUrl);
-    showToast(
-      s.lang === 'en'
-        ? 'Clean shareable URL copied to clipboard.'
-        : '현재 설정이 담긴 클린 공유 URL이 클립보드에 복사되었습니다.'
-    );
-  };
-
-  document.getElementById('btn-share-url-top')?.addEventListener('click', handleShareUrlCopy);
 
   document.getElementById('btn-collapse-controls')?.addEventListener('click', () => {
     const s = getState();
@@ -563,19 +569,24 @@ function bindGlobalHeaderEvents() {
   });
 
   // Row 2: Method A Preset City + GPS
-  const nomResultsEl = document.getElementById('nominatim-results');
+  const cityResultsEl = document.getElementById('city-search-results');
 
   document.getElementById('select-preset-city')?.addEventListener('change', (e) => {
     const city = findPresetCityById(e.target.value);
     if (!city) return;
     const s = getState();
-    nomResultsEl?.replaceChildren();
+    const activeTime = s.timeBasis === 'natal' ? s.natal : s.horary;
+    const resolvedOffset = city.ianaTz
+      ? resolveIanaUtcOffset(city.ianaTz, activeTime.date, activeTime.time, city.utcOffset)
+      : city.utcOffset;
+    cityResultsEl?.replaceChildren();
     updateGeoConfig({
       presetCityId: city.id,
       label: city.name,
       latitude: city.lat,
       longitude: city.lon,
-      utcOffset: city.utcOffset,
+      utcOffset: resolvedOffset,
+      ianaTz: city.ianaTz || '',
     });
     const disp = s.lang === 'en' ? CITY_NAMES_EN[city.id] || city.name : city.name;
     showToast(s.lang === 'en' ? `Location set: ${disp}` : `관측 도시 설정: ${disp}`);
@@ -590,13 +601,14 @@ function bindGlobalHeaderEvents() {
       gpsBtn.textContent = isEn ? 'Locating...' : '수신 중...';
       try {
         const loc = await detectGpsLocation(undefined, s.lang);
-        nomResultsEl?.replaceChildren();
+        cityResultsEl?.replaceChildren();
         updateGeoConfig({
           presetCityId: 'custom',
           label: loc.name,
           latitude: loc.lat,
           longitude: loc.lon,
           utcOffset: loc.utcOffset,
+          ianaTz: loc.ianaTz || '',
         });
         showToast(
           isEn
@@ -614,90 +626,145 @@ function bindGlobalHeaderEvents() {
     });
   }
 
-  // Row 2: Method B Nominatim Search
-  const nomForm = document.getElementById('form-nominatim');
-  const nomInput = document.getElementById('input-nominatim-query');
-  const nomBtn = document.getElementById('btn-nominatim-search');
+  // Row 2: Method B Lazy-Loaded Offline Multilingual City & IANA Timezone DB Search
+  const cityForm = document.getElementById('form-city-search');
+  const cityInput = document.getElementById('input-city-query');
+  const cityBtn = document.getElementById('btn-city-search');
 
-  if (nomForm && nomInput && nomBtn) {
-    nomForm.addEventListener('submit', async (e) => {
+  if (cityForm && cityInput && cityBtn) {
+    let searchSeq = 0;
+
+    // Lazy-load offlineCities.json only when user focuses or hovers over the search input
+    const triggerPreload = () => {
+      preloadOfflineCityDb().catch(() => {});
+    };
+    cityInput.addEventListener('focus', triggerPreload, { once: true });
+    cityInput.addEventListener('pointerenter', triggerPreload, { once: true });
+    cityInput.addEventListener('click', triggerPreload, { once: true });
+
+    const applySelectedCityItem = (item, isAutoPrimary = false) => {
+      const curr = getState();
+      const isEn = curr.lang === 'en';
+      const sign = item.utcOffset >= 0 ? '+' : '';
+      updateGeoConfig({
+        presetCityId: 'custom',
+        label: item.shortName,
+        latitude: item.lat,
+        longitude: item.lon,
+        utcOffset: item.utcOffset,
+        ianaTz: item.ianaTz || '',
+      });
+      showToast(
+        isEn
+          ? `${isAutoPrimary ? 'Location set' : 'Selected'}: ${item.shortName} (${item.ianaTz} · UTC${sign}${item.utcOffset})`
+          : `${isAutoPrimary ? '자동 세팅 완료' : '위치 선택 완료'}: ${item.shortName} (${item.ianaTz} · UTC${sign}${item.utcOffset})`
+      );
+    };
+
+    const renderCityCandidates = (results, highlightFirst = false) => {
+      if (!cityResultsEl) return;
+      if (!results || results.length === 0) {
+        cityResultsEl.replaceChildren();
+        return;
+      }
+      const items = results.map((item, idx) => {
+        const itemBtn = document.createElement('button');
+        itemBtn.type = 'button';
+        itemBtn.className = 'city-search-item';
+        itemBtn.dataset.lat = String(item.lat);
+        itemBtn.dataset.lon = String(item.lon);
+        itemBtn.dataset.ianaTz = String(item.ianaTz || '');
+        itemBtn.dataset.shortName = String(item.shortName || '');
+
+        const nameSpan = document.createElement('span');
+        nameSpan.textContent = `${highlightFirst && idx === 0 ? '✓ ' : ''}${item.displayName}`;
+
+        const coordsSpan = document.createElement('span');
+        coordsSpan.className = 'city-search-coords';
+        const sign = item.utcOffset >= 0 ? '+' : '';
+        coordsSpan.textContent = `${item.lat.toFixed(4)}, ${item.lon.toFixed(4)} | ${item.ianaTz} (UTC${sign}${item.utcOffset})`;
+
+        itemBtn.append(nameSpan, coordsSpan);
+        itemBtn.addEventListener('click', () => {
+          applySelectedCityItem(item, false);
+          cityResultsEl.replaceChildren();
+        });
+        return itemBtn;
+      });
+      cityResultsEl.replaceChildren(...items);
+    };
+
+    // Instant sub-5ms offline typeahead as the user types
+    cityInput.addEventListener('input', async () => {
+      const q = cityInput.value.trim();
+      const seq = ++searchSeq;
+      if (!q) {
+        cityResultsEl?.replaceChildren();
+        return;
+      }
+      try {
+        const s = getState();
+        const activeTime = s.timeBasis === 'natal' ? s.natal : s.horary;
+        const results = await searchOfflineCities(q, {
+          lang: s.lang,
+          limit: 12,
+          refDate: activeTime.date,
+          refTime: activeTime.time,
+        });
+        if (seq !== searchSeq) return;
+        renderCityCandidates(results, false);
+      } catch {
+        // Ignore transient input errors
+      }
+    });
+
+    cityInput.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') {
+        cityResultsEl?.replaceChildren();
+      }
+    });
+
+    cityForm.addEventListener('submit', async (e) => {
       e.preventDefault();
       const s = getState();
       const isEn = s.lang === 'en';
-      const q = nomInput.value.trim();
+      const q = cityInput.value.trim();
       if (!q) {
         showToast(
-          isEn ? 'Please enter a city or address to search.' : '검색할 도시명이나 주소를 입력해 주세요.'
+          isEn ? 'Please enter a city or district name to search.' : '검색할 도시명이나 시·군·구를 입력해 주세요.'
         );
         return;
       }
-      nomBtn.disabled = true;
-      nomBtn.textContent = isEn ? 'Searching...' : '검색 중...';
+      const seq = ++searchSeq;
+      cityBtn.disabled = true;
       try {
-        const results = await searchNominatim(q, s.lang);
+        const activeTime = s.timeBasis === 'natal' ? s.natal : s.horary;
+        const results = await searchOfflineCities(q, {
+          lang: s.lang,
+          limit: 12,
+          refDate: activeTime.date,
+          refTime: activeTime.time,
+        });
+        if (seq !== searchSeq) return;
         if (results.length === 0) {
-          nomResultsEl?.replaceChildren();
-          showToast(isEn ? `No results found for "${q}"` : `검색 결과가 없습니다: "${q}"`);
+          cityResultsEl?.replaceChildren();
+          showToast(isEn ? `No offline match found for "${q}"` : `오프라인 도시 DB 검색 결과가 없습니다: "${q}"`);
           return;
         }
 
-        const primary = results[0];
-        updateGeoConfig({
-          presetCityId: 'custom',
-          label: primary.shortName,
-          latitude: primary.lat,
-          longitude: primary.lon,
-          utcOffset: primary.utcOffset,
-        });
-        showToast(
-          isEn
-            ? `Location set: ${primary.shortName} (UTC${primary.utcOffset >= 0 ? '+' : ''}${primary.utcOffset})`
-            : `자동 세팅 완료: ${primary.shortName} (UTC${primary.utcOffset >= 0 ? '+' : ''}${primary.utcOffset})`
-        );
-
-        if (results.length > 1 && nomResultsEl) {
-          const items = results.map((item, idx) => {
-            const itemBtn = document.createElement('button');
-            itemBtn.type = 'button';
-            itemBtn.className = 'nominatim-item';
-
-            const nameSpan = document.createElement('span');
-            nameSpan.textContent = `${idx === 0 ? '✓ ' : ''}${item.displayName}`;
-
-            const coordsSpan = document.createElement('span');
-            coordsSpan.className = 'nominatim-coords';
-            coordsSpan.textContent = `${item.lat.toFixed(4)}, ${item.lon.toFixed(4)} | UTC${item.utcOffset >= 0 ? '+' : ''}${item.utcOffset}`;
-
-            itemBtn.append(nameSpan, coordsSpan);
-            itemBtn.addEventListener('click', () => {
-              updateGeoConfig({
-                presetCityId: 'custom',
-                label: item.shortName,
-                latitude: item.lat,
-                longitude: item.lon,
-                utcOffset: item.utcOffset,
-              });
-              nomResultsEl.replaceChildren();
-              showToast(
-                getState().lang === 'en'
-                  ? `Selected location: ${item.shortName}`
-                  : `위치 선택 완료: ${item.shortName}`
-              );
-            });
-            return itemBtn;
-          });
-          nomResultsEl.replaceChildren(...items);
+        applySelectedCityItem(results[0], true);
+        if (results.length > 1) {
+          renderCityCandidates(results, true);
         } else {
-          nomResultsEl?.replaceChildren();
+          cityResultsEl?.replaceChildren();
         }
       } catch (err) {
         showToast(
           err.message ||
-            (isEn ? 'Error searching Nominatim geocoding service.' : 'Nominatim 지리 검색 중 오류가 발생했습니다.')
+            (isEn ? 'Failed to load offline city database.' : '오프라인 도시 DB 검색 중 오류가 발생했습니다.')
         );
       } finally {
-        nomBtn.disabled = false;
-        nomBtn.textContent = getState().lang === 'en' ? 'Search' : '검색';
+        cityBtn.disabled = false;
       }
     });
   }
@@ -713,12 +780,14 @@ function bindGlobalHeaderEvents() {
       const curr = getState();
       const latVal = key === 'latitude' ? clamped : curr.geo.latitude;
       const lonVal = key === 'longitude' ? clamped : curr.geo.longitude;
+      cityResultsEl?.replaceChildren();
       updateGeoConfig({
         presetCityId: 'custom',
         label:
           curr.lang === 'en'
             ? `Manual Coords (${latVal}, ${lonVal})`
             : `수동 좌표 (${latVal}, ${lonVal})`,
+        ianaTz: '',
         [key]: clamped,
       });
     };
@@ -775,6 +844,14 @@ function syncGlobalHeaderDOM(state) {
   const isEn = state.lang === 'en';
   const frame = document.getElementById('global-frame');
   frame?.classList.toggle('is-collapsed', state.controlsCollapsed);
+
+  const manualTopBtn = document.getElementById('btn-manual-top');
+  if (manualTopBtn) {
+    const activeRoute = getCurrentRoute();
+    const activeEngine = activeRoute.type === 'engine' ? getEngineById(activeRoute.engineId) : null;
+    const mBase = `/manual.html?lang=${state.lang}`;
+    manualTopBtn.setAttribute('href', activeEngine ? `${mBase}#${activeEngine.id}` : mBase);
+  }
 
   const collapseBtn = document.getElementById('btn-collapse-controls');
   if (collapseBtn) {
@@ -898,11 +975,16 @@ function syncGlobalHeaderDOM(state) {
   setInputSafely('input-geo-tz', state.geo.utcOffset);
 
   const tzDisplay = isEn ? formatUtcOffset(solarSnap.utcOffset) : solarSnap.formatted.utcOffsetLabel;
+  const tzBadge = state.geo.ianaTz ? `${state.geo.ianaTz} · ${tzDisplay}` : tzDisplay;
+  document.documentElement.dataset.geoLat = String(state.geo.latitude);
+  document.documentElement.dataset.geoLon = String(state.geo.longitude);
+  document.documentElement.dataset.geoIanaTz = String(state.geo.ianaTz || '');
+  document.documentElement.dataset.geoUtcOffset = String(state.geo.utcOffset);
   setTextSafely(
     'geo-active-label',
     isEn
-      ? `Active Location: ${geoDisplayLabel} (${tzDisplay})`
-      : `적용 지점: ${geoDisplayLabel} (${tzDisplay})`
+      ? `Active Location: ${geoDisplayLabel} (${tzBadge})`
+      : `적용 지점: ${geoDisplayLabel} (${tzBadge})`
   );
 
   // Row 3 Question & Presets
@@ -1514,6 +1596,7 @@ async function syncWorkspaceView(
   const badgesEl = document.getElementById('workspace-badges');
   const badgeCatEl = document.getElementById('workspace-badge-category');
   const badgeSchoolEl = document.getElementById('workspace-badge-school');
+  const wsManualBtnEl = document.getElementById('btn-workspace-manual');
   const ritualBarEl = document.getElementById('workspace-ritual-bar');
   const replayBtnEl = document.getElementById('btn-workspace-replay');
   const seedPillEl = document.getElementById('workspace-seed-pill');
@@ -1583,6 +1666,12 @@ async function syncWorkspaceView(
   if (badgesEl) badgesEl.hidden = false;
   if (badgeCatEl) badgeCatEl.textContent = engine.category;
   if (badgeSchoolEl) badgeSchoolEl.textContent = getEngineSchool(engine, state.lang);
+  if (wsManualBtnEl) {
+    wsManualBtnEl.setAttribute('href', `/manual.html?lang=${state.lang}#${engine.id}`);
+    wsManualBtnEl.title = isEn
+      ? `Read ${engine.nameEn} (#${engine.id}) in Archive Manual`
+      : `${engine.nameKo} (#${engine.id}) 상세 해설 및 판독 매뉴얼 보기`;
+  }
 
   if (ritualBarEl) {
     ritualBarEl.hidden = !engine.usesSeed;
@@ -1649,6 +1738,9 @@ async function syncWorkspaceView(
 function bootstrap() {
   if (import.meta.env.PROD) {
     installProductionInspectionGuard();
+    if (typeof navigator !== 'undefined' && 'serviceWorker' in navigator) {
+      navigator.serviceWorker.register('/sw.js').catch(() => {});
+    }
   }
 
   // Start live CSPRNG + pointer/key physical entropy collector

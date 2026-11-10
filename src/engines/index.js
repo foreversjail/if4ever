@@ -1,3 +1,4 @@
+import { resolveIanaUtcOffset } from '../core/geo.js';
 import { localizeRawTelemetry } from '../core/i18n.js';
 import { calculateSolarTime, parseDateAndTimeStrings } from '../core/solarTime.js';
 import { getEngineOptions } from '../core/state.js';
@@ -162,7 +163,7 @@ const RAW_ENGINE_DEFINITIONS = [
     category: 'NATAL',
     preferredBasis: 'natal',
     school: 'Tropical · Placidus · Classical Dignities',
-    library: 'swisseph-wasm · astronomy-engine',
+    library: 'astronomy-engine · Meeus Analytical',
     description: '10행성·키론·노드·릴리스·포르투나 정밀 황경/속도, 12하우스, 5대 필수품위, 4원소/3양식, 메이저·마이너 애스펙트',
   },
   {
@@ -175,7 +176,7 @@ const RAW_ENGINE_DEFINITIONS = [
     category: 'NATAL',
     preferredBasis: 'natal',
     school: 'Tropical · Placidus · Cross-Aspects (≤3°)',
-    library: 'swisseph-wasm · astronomy-engine',
+    library: 'astronomy-engine · Meeus Analytical',
     description: '네이탈 요약 + 점사 시각 트랜짓 행성 정밀 도수, 네이탈 하우스 통과 위치, 트랜짓↔네이탈 전수 애스펙트(접근/분리)',
   },
   {
@@ -188,7 +189,7 @@ const RAW_ENGINE_DEFINITIONS = [
     category: 'NATAL',
     preferredBasis: 'natal',
     school: 'Lahiri Sidereal · Whole Sign · Parashara/Jaimini',
-    library: 'swisseph-wasm · astronomy-engine',
+    library: 'astronomy-engine · Lahiri Analytical',
     description: '정밀 Lahiri 세차보정, 판창가 5요소, 특수 라그나, 라시(D1)·나밤샤(D9·바르고타마), 특수시선·요가·빔쇼타리 다샤 3단계',
   },
 
@@ -242,7 +243,7 @@ const RAW_ENGINE_DEFINITIONS = [
     category: 'HORARY',
     preferredBasis: 'horary',
     school: 'Tropical · Regiomontanus · William Lilly',
-    library: 'swisseph-wasm · astronomy-engine',
+    library: 'astronomy-engine · Meeus Analytical',
     description: '칼데아 행성시·근본성, Regiomontanus 12커스프·알무텐, 5대 필수품위·태양관계, 달 보이드·궤적, 리셉션·안티스키아·항성 회합',
   },
   {
@@ -255,7 +256,7 @@ const RAW_ENGINE_DEFINITIONS = [
     category: 'HORARY',
     preferredBasis: 'horary',
     school: 'Lahiri Sidereal · Prashna & Tajika Aspects',
-    library: 'swisseph-wasm · astronomy-engine',
+    library: 'astronomy-engine · Lahiri Analytical',
     description: '점사 시각 판창가, 아루다 라그나·굴리카, D1/D9, 타라발라·찬드라발라, 타지카(이타살라/이슈라파) 접근각 및 다샤',
   },
 
@@ -478,16 +479,23 @@ export function buildEngineContext(engine, appState) {
   const natalParts = parseDateAndTimeStrings(appState.natal.date, appState.natal.time);
   const horaryParts = parseDateAndTimeStrings(appState.horary.date, appState.horary.time);
 
-  const sharedGeo = {
+  const ianaTz = appState.geo.ianaTz || '';
+  const natalUtcOffset = ianaTz
+    ? resolveIanaUtcOffset(ianaTz, appState.natal.date, appState.natal.time, appState.geo.utcOffset)
+    : appState.geo.utcOffset;
+  const horaryUtcOffset = ianaTz
+    ? resolveIanaUtcOffset(ianaTz, appState.horary.date, appState.horary.time, appState.geo.utcOffset)
+    : appState.geo.utcOffset;
+
+  const sharedGeoBase = {
     latitude: appState.geo.latitude,
     longitude: appState.geo.longitude,
-    utcOffset: appState.geo.utcOffset,
     useTrueSolarTime: appState.useTrueSolarTime,
     ziHourMode: appState.ziHourMode,
   };
 
-  const natalSolar = calculateSolarTime({ ...natalParts, ...sharedGeo });
-  const horarySolar = calculateSolarTime({ ...horaryParts, ...sharedGeo });
+  const natalSolar = calculateSolarTime({ ...natalParts, ...sharedGeoBase, utcOffset: natalUtcOffset });
+  const horarySolar = calculateSolarTime({ ...horaryParts, ...sharedGeoBase, utcOffset: horaryUtcOffset });
   const isNatalEngine = engine.category === 'NATAL';
   const primarySolar = isNatalEngine ? natalSolar : horarySolar;
 
@@ -498,7 +506,10 @@ export function buildEngineContext(engine, appState) {
     timeBasis: appState.timeBasis,
     gender: appState.gender,
     genderLabel: appState.gender === 'M' ? '남성 (乾命 / Male)' : '여성 (坤命 / Female)',
-    geo: { ...appState.geo },
+    geo: {
+      ...appState.geo,
+      utcOffset: isNatalEngine ? natalUtcOffset : horaryUtcOffset,
+    },
     useTrueSolarTime: appState.useTrueSolarTime,
     ziHourMode: appState.ziHourMode,
     natalSolar,

@@ -275,7 +275,7 @@ export const westTransitEngine = {
     const lines = [
       `서양 트랜짓 점성술 (西洋運勢占星 / Western Transits to Natal)`,
       `- 성별 및 관측 지점: ${ctx.genderLabel} | ${ctx.geo.label} (${ctx.geo.latitude.toFixed(4)}°, ${ctx.geo.longitude.toFixed(4)}°, ${natalSolar.formatted.utcOffsetLabel})`,
-      `- 황도 및 하우스 시스템: Tropical Zodiac (회귀황도) / ${getHouseSystemName(houseSystem)} Houses (천문엔진: ${natalChart.sweActive ? 'Swiss Ephemeris WASM' : 'Astronomy Engine DE405'})`,
+      `- 황도 및 하우스 시스템: Tropical Zodiac (회귀황도) / ${getHouseSystemName(houseSystem)} Houses (천문엔진: Astronomy Engine · Meeus Analytical)`,
       `- 출생 시각 (Natal): 현지 표준시 ${natalSolar.formatted.civil} | UTC ${natalSolar.utcDate.toISOString()}`,
       `- 트랜짓 시각 (Transit): 현지 표준시 ${transitSolar.formatted.civil} | UTC ${transitSolar.utcDate.toISOString()}`,
       ``,
