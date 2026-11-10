@@ -12,6 +12,7 @@ import {
   getSixBeastsByDayStem,
 } from './hexagramsData.js';
 import { simulateLiuyaoSixThrows } from './liuyaoPhysics.js';
+import { resolveLiuyaoVoid } from './voidResolver.js';
 
 const LINE_TITLE_MAP = [
   '1효(초효)',
@@ -130,6 +131,13 @@ export const liuyaoEngine = {
     const ALL_RELATIVES = ['부모', '형제', '자손', '처재', '관귀'];
     const presentRelatives = new Set(origHex.najiaLines.map((l) => l.relativeKo));
     const missingRelatives = ALL_RELATIVES.filter((r) => !presentRelatives.has(r));
+    const voidRes = resolveLiuyaoVoid({
+      origHex,
+      changedNajia,
+      sums,
+      pillars,
+      shen,
+    });
 
     let fuShenText = '없음';
     if (missingRelatives.length > 0) {
@@ -138,15 +146,14 @@ export const liuyaoEngine = {
         basePalaceHex.najiaLines.forEach((baseLine, idx) => {
           if (baseLine.relativeKo === missingRel) {
             const feiLine = origHex.najiaLines[idx];
-            const isKong = shen.kongBranches.includes(baseLine.branch) ? ', 공망' : '';
-            const isPo = baseLine.branch === shen.yuepo ? ', 월파' : '';
+            const fuVoidAndPoClause = voidRes.evaluateFuShenStatus(baseLine, feiLine, idx);
             let feiFuRel = '비화';
             if (ELEMENT_GENERATES[feiLine.branchElement] === baseLine.branchElement) feiFuRel = '비신생복신(吉)';
             else if (ELEMENT_CONTROLS[feiLine.branchElement] === baseLine.branchElement) feiFuRel = '비신극복신(凶)';
             else if (ELEMENT_GENERATES[baseLine.branchElement] === feiLine.branchElement) feiFuRel = '복신설기(비신생조)';
             else if (ELEMENT_CONTROLS[baseLine.branchElement] === feiLine.branchElement) feiFuRel = '복신극비신(출현유리)';
             fuEntries.push(
-              `${baseLine.lineNo}효 복신 ${baseLine.relativeKo}(${baseLine.relativeHanja}) ${baseLine.ganZhi}(${baseLine.branchElement}) [비신: ${feiLine.relativeKo} ${feiLine.ganZhi}(${feiLine.branchElement}), ${feiFuRel}${isKong}${isPo}]`
+              `${baseLine.lineNo}효 복신 ${baseLine.relativeKo}(${baseLine.relativeHanja}) ${baseLine.ganZhi}(${baseLine.branchElement}) [비신: ${feiLine.relativeKo} ${feiLine.ganZhi}(${feiLine.branchElement}), ${feiFuRel}${fuVoidAndPoClause}]`
             );
           }
         });
@@ -158,6 +165,11 @@ export const liuyaoEngine = {
     const coinsFormatted = coins
       .map((r, idx) => `${idx + 1}효 ${r[0]}-${r[1]}-${r[2]}=${sums[idx]}`)
       .join(', ');
+
+    const kongSummaryNote =
+      voidRes.summaries.length > 0
+        ? ` [본괘 해공판정: ${voidRes.summaries.join(' / ')}]`
+        : ' [본괘 공망효 없음]';
 
     const linesOut = [
       `[IF4EVER ORACLE TELEMETRY // ${ctx.engine.no}. ${ctx.engine.nameKo} (${ctx.engine.nameEn})]`,
@@ -173,7 +185,7 @@ export const liuyaoEngine = {
       `- 동효: ${movingLinesDesc.length > 0 ? movingLinesDesc.map((n) => `${n}효`).join(', ') : '없음'}`,
       `- 변괘: ${changedHex.no}. ${changedHex.nameKo}(${changedHex.hanjaShort}) (${changedHex.upper.ko}(${changedHex.upper.hanja})/${changedHex.lower.ko}(${changedHex.lower.hanja}))`,
       // Extended lossless Wen Wang Gua variables
-      `- 공망/신살: 일공망(${shen.kongBranches[0]}, ${shen.kongBranches[1]}) / 역마(${shen.yima}), 도화(${shen.taohua}), 화개(${shen.huagai}), 천을귀인(${shen.guiren.join(', ')}), 월파(${shen.yuepo}), 일파(${shen.ripo}), 일록(${shen.lushen}), 양인(${shen.yangren}), 겁살(${shen.jiesha})`,
+      `- 공망/신살: 일공망(${shen.kongBranches[0]}, ${shen.kongBranches[1]})${kongSummaryNote} / 역마(${shen.yima}), 도화(${shen.taohua}), 화개(${shen.huagai}), 천을귀인(${shen.guiren.join(', ')}), 월파(${shen.yuepo}), 일파(${shen.ripo}), 일록(${shen.lushen}), 양인(${shen.yangren}), 겁살(${shen.jiesha})`,
       `- 복신(伏神): ${fuShenText}`,
     ];
 
@@ -192,7 +204,7 @@ export const liuyaoEngine = {
       else if (sum === 6) states.push('동효(× 노음→양)');
       else states.push('정효');
 
-      if (shen.kongBranches.includes(oLine.branch)) states.push('공망(旬空)');
+      if (voidRes.lineVoidMap[idx]) states.push(voidRes.lineVoidMap[idx].tag);
       if (oLine.branch === shen.yuepo) states.push('월파(月破)');
       if (oLine.branch === shen.ripo) {
         states.push(isMoving ? '일충(日沖)' : '일파/암동후보(日破·暗動)');
@@ -216,7 +228,9 @@ export const liuyaoEngine = {
         if (ELEMENT_CONTROLS[cLine.branchElement] === oLine.branchElement) retroNotes.push('회두극(回頭剋)');
         if (ELEMENT_TOMB_BRANCH[oLine.branchElement] === cLine.branch) retroNotes.push('화묘(化墓)');
         if (cLine.branch === shen.yuepo) retroNotes.push('화월파(化月破)');
-        if (shen.kongBranches.includes(cLine.branch)) retroNotes.push('화공망(化空亡)');
+        if (shen.kongBranches.includes(cLine.branch)) {
+          retroNotes.push(voidRes.evaluateChangedLineVoid(oLine, cLine));
+        }
 
         const retroStr = retroNotes.length > 0 ? ` (${retroNotes.join(', ')})` : '';
         changeClause = `변괘 [${cLine.yinYangKo}(${cLine.yinYangSymbol})] [${cLine.ganZhi}(${cLine.branchElement})] [${cLine.relativeKo}(${cLine.relativeHanja})]${retroStr}`;

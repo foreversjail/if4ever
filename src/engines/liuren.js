@@ -10,6 +10,10 @@ import {
   getSixRelative,
 } from './hexagramsData.js';
 import { getXunKongBranches } from './saju.js';
+import {
+  checkLiurenMiddleVoidBypass,
+  evaluateLiurenPalaceVoid,
+} from './voidResolver.js';
 
 /**
  * 12 Monthly Generals (월장 月將 — 중기[中氣] 태양황경 기준 교체)
@@ -655,10 +659,20 @@ function computeLiurenChart(solarCalc, { guirenRule = 'tongyong', dayNightRule =
     const rel = getSixRelative(dayStemEl, BRANCH_INFO[hBranch].element);
     const seatEarth = earthUnder(hBranch);
 
-    const flags = [];
-    if (dayKong.includes(hBranch)) flags.push('천반순공(空亡)');
-    if (dayKong.includes(seatEarth)) flags.push(`좌지공망(지반${seatEarth}空)`);
-    if (hourKong.includes(hBranch)) flags.push('시공망');
+    const voidEval = evaluateLiurenPalaceVoid({
+      hBranch,
+      seatEarth,
+      dungan,
+      orderIdx,
+      pillars,
+      yuejiang,
+      dayKong,
+      hourKong,
+      transmissions: methodRes.transmissions,
+      shensha,
+    });
+
+    const flags = [...voidEval.flags];
     if (hBranch === shensha.일역마) flags.push('일역마');
     if (hBranch === shensha.천역_연마) flags.push('연역마');
     if (hBranch === shensha.천마) flags.push('천마');
@@ -684,6 +698,8 @@ function computeLiurenChart(solarCalc, { guirenRule = 'tongyong', dayNightRule =
       seatEarth,
       general: gen,
       relative: rel,
+      isHeavenJinkong: voidEval.isHeavenJinkong,
+      isHeavenBodyReal: voidEval.isHeavenBodyReal,
       flags: flags.length > 0 ? flags : ['평상'],
     };
   };
@@ -692,6 +708,7 @@ function computeLiurenChart(solarCalc, { guirenRule = 'tongyong', dayNightRule =
     label: ['초전(初傳 · 발용)', '중전(中傳 · 이행)', '말전(末傳 · 귀결)'][i],
     ...enrichHeavenBranch(br, i),
   }));
+  const middleVoidBypassNote = checkLiurenMiddleVoidBypass(sanChuan);
 
   // Full 12 Palaces Mapping (지반 子궁 ~ 亥궁)
   const twelvePalaces = BRANCHES.map((eBranch) => {
@@ -719,6 +736,7 @@ function computeLiurenChart(solarCalc, { guirenRule = 'tongyong', dayNightRule =
     lessons,
     methodRes,
     sanChuan,
+    middleVoidBypassNote,
     twelvePalaces,
     shensha,
   };
@@ -814,6 +832,9 @@ function buildLiurenEngineVariant({ titleKo, isHorary }) {
         lines.push(
           `- ${sc.label}: [${sc.dungan}${sc.branch}] (오행:${sc.element} · 월장명:${sc.yuejiangTitle} · 좌지반:${sc.seatEarth}) | 12천장: ${sc.general.ko}(${sc.general.hanja} · ${sc.general.auspicious}) | 일간대비 육친: ${sc.relative.ko}(${sc.relative.hanja}) | 상태: ${sc.flags.join(', ')}`
         );
+      }
+      if (lr.middleVoidBypassNote) {
+        lines.push(`- ${lr.middleVoidBypassNote}`);
       }
 
       lines.push(``, `[사과(四課) 상세 데이터]`);

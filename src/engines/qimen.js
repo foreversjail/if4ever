@@ -17,6 +17,7 @@ import {
   gregorianToJdn,
 } from './hexagramsData.js';
 import { getTwelveStage, getXunKongBranches } from './saju.js';
+import { evaluateQimenPalaceVoid } from './voidResolver.js';
 
 /**
  * 24 Solar Terms Qimen Ju Table (15° slices of apparent solar longitude λ☉)
@@ -712,8 +713,44 @@ function buildQimenEngineVariant({ titleKo, isHorary }) {
         const specialTags = [];
         const dKongHit = meta.branches.filter((b) => qm.dayKong.includes(b));
         const hKongHit = meta.branches.filter((b) => qm.hourKong.includes(b));
-        if (dKongHit.length > 0) specialTags.push(`일공망(${dKongHit.join('·')})`);
-        if (hKongHit.length > 0) specialTags.push(`시공망(${hKongHit.join('·')})`);
+        if (dKongHit.length > 0) {
+          const dVoid = evaluateQimenPalaceVoid({
+            pNum: p,
+            palaceMeta: PALACE_META,
+            kongBranchesHit: dKongHit,
+            kongTypeLabel: '일공망',
+            pillars,
+            dayYima: qm.dayYima,
+            hourYima: qm.hourYima,
+            starDestPalace: qm.starDestPalace,
+            zhifuStar: qm.zhifuStar,
+            doorDestPalace: qm.doorDestPalace,
+            zhishiDoor: qm.zhishiDoor,
+            starObj: star,
+            doorObj: door,
+            hStems,
+          });
+          if (dVoid) specialTags.push(dVoid.tag);
+        }
+        if (hKongHit.length > 0) {
+          const hVoid = evaluateQimenPalaceVoid({
+            pNum: p,
+            palaceMeta: PALACE_META,
+            kongBranchesHit: hKongHit,
+            kongTypeLabel: '시공망',
+            pillars,
+            dayYima: qm.dayYima,
+            hourYima: qm.hourYima,
+            starDestPalace: qm.starDestPalace,
+            zhifuStar: qm.zhifuStar,
+            doorDestPalace: qm.doorDestPalace,
+            zhishiDoor: qm.zhishiDoor,
+            starObj: star,
+            doorObj: door,
+            hStems,
+          });
+          if (hVoid) specialTags.push(hVoid.tag);
+        }
         if (meta.branches.includes(qm.dayYima)) specialTags.push(`일역마(${qm.dayYima})`);
         if (meta.branches.includes(qm.hourYima)) specialTags.push(`시역마(${qm.hourYima})`);
 

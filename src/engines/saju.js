@@ -9,6 +9,7 @@ import {
   STEM_INFO,
   computeExactFourPillars,
 } from './hexagramsData.js';
+import { resolveSajuPillarVoid } from './voidResolver.js';
 
 /**
  * 12 Month-Starting Solar Terms (12節: 입춘 315° ~ 소한 285°)
@@ -674,24 +675,57 @@ export const sajuEngine = {
 
     const yearKong = getXunKongBranches(pillars.year.stem, pillars.year.branch);
     const dayKong = getXunKongBranches(pillars.day.stem, pillars.day.branch);
-    const kongHitCols = [
-      ['연지', pillars.year.branch],
-      ['월지', pillars.month.branch],
-      ['일지', pillars.day.branch],
-      ['시지', pillars.hour.branch],
-    ]
-      .filter(([, b]) => dayKong.includes(b))
-      .map(([lbl, b]) => `${lbl}(${b})`);
+    const activeDaYun =
+      daYunList.find((dy) => seunYear >= dy.startYear && seunYear <= dy.endYear) || null;
+
+    const dayKongEvalByIdx = {};
+    const yearKongEvalByIdx = {};
+    const kongHitCols = [];
+    const yearKongHitCols = [];
+    for (let pIdx = 0; pIdx < 4; pIdx += 1) {
+      const dRes = resolveSajuPillarVoid({
+        targetIdx: pIdx,
+        kongBranches: dayKong,
+        kongTypeLabel: '일공망',
+        pillars,
+        hiddenStemsMap: HIDDEN_STEMS_MAP,
+        activeDaYun,
+        seunPillar,
+        seunYear,
+      });
+      if (dRes) {
+        dayKongEvalByIdx[pIdx] = dRes;
+        kongHitCols.push(dRes.fullText);
+      }
+      const yRes = resolveSajuPillarVoid({
+        targetIdx: pIdx,
+        kongBranches: yearKong,
+        kongTypeLabel: '연공망',
+        pillars,
+        hiddenStemsMap: HIDDEN_STEMS_MAP,
+        activeDaYun,
+        seunPillar,
+        seunYear,
+      });
+      if (yRes) {
+        yearKongEvalByIdx[pIdx] = yRes;
+        yearKongHitCols.push(yRes.fullText);
+      }
+    }
 
     const shenshaHits = analyzeAllShensha(pillars);
     const interactions = analyzePillarInteractions(pillars);
 
-    const formatPillarLine = (title, col, isDayMaster = false) => {
+    const formatPillarLine = (title, col, pIdx, isDayMaster = false) => {
       const sMeta = STEM_INFO[col.stem];
       const bMeta = BRANCH_INFO[col.branch];
       const sGod = isDayMaster ? '본원(일간/日干)' : getTenGod(dm, col.stem);
       const bGod = getBranchTenGod(dm, col.branch);
-      return `- ${title}: ${col.ganZhi}(${col.ko}) | 천간: ${col.stem}(${sMeta.ko}·${sMeta.yinYang}${sMeta.elementKo}[${sMeta.element}] / 십성: ${sGod}) | 지지: ${col.branch}(${bMeta.ko}·${bMeta.yinYang}${bMeta.elementKo}[${bMeta.element}] / 본기십성: ${bGod})`;
+      const kongTags = [];
+      if (dayKongEvalByIdx[pIdx]) kongTags.push(dayKongEvalByIdx[pIdx].shortTag);
+      if (yearKongEvalByIdx[pIdx]) kongTags.push(yearKongEvalByIdx[pIdx].shortTag);
+      const kongClause = kongTags.length > 0 ? ` / ${kongTags.join(', ')}` : '';
+      return `- ${title}: ${col.ganZhi}(${col.ko}) | 천간: ${col.stem}(${sMeta.ko}·${sMeta.yinYang}${sMeta.elementKo}[${sMeta.element}] / 십성: ${sGod}) | 지지: ${col.branch}(${bMeta.ko}·${bMeta.yinYang}${bMeta.elementKo}[${bMeta.element}] / 본기십성: ${bGod}${kongClause})`;
     };
 
     const formatHiddenLine = (title, branch) => {
@@ -713,10 +747,10 @@ export const sajuEngine = {
       `- 절입(節入) 시각 정보 (${s.formatted.utcOffsetLabel} 기준): 이전 절기 [${jieInfo.prevName} ${jieInfo.prevLocalStr}] ~ 다음 절기 [${jieInfo.nextName} ${jieInfo.nextLocalStr}] (태양 시황경 λ☉ = ${s.astronomy.sunApparentLongitude.toFixed(4)}°)`,
       ``,
       `[사주 원국 4기둥 (四柱原局)]`,
-      formatPillarLine('연주(年柱 · 조상/초년)', pillars.year),
-      formatPillarLine('월주(月柱 · 부모/사회/월령)', pillars.month),
-      formatPillarLine('일주(日柱 · 본인/배우자)', pillars.day, true),
-      formatPillarLine('시주(時柱 · 자녀/말년/결실)', pillars.hour),
+      formatPillarLine('연주(年柱 · 조상/초년)', pillars.year, 0),
+      formatPillarLine('월주(月柱 · 부모/사회/월령)', pillars.month, 1),
+      formatPillarLine('일주(日柱 · 본인/배우자)', pillars.day, 2, true),
+      formatPillarLine('시주(時柱 · 자녀/말년/결실)', pillars.hour, 3),
       `- 원국 8글자 오행 분포: 목(木) ${elemCounts8.木}개, 화(火) ${elemCounts8.火}개, 토(土) ${elemCounts8.土}개, 금(金) ${elemCounts8.金}개, 수(水) ${elemCounts8.水}개 (지장간 합산 시: 木${elemCountsHidden.木}·火${elemCountsHidden.火}·土${elemCountsHidden.土}·金${elemCountsHidden.金}·水${elemCountsHidden.水})`,
       ``,
       `[지장간(支藏干) 및 지장간 십성 전수 내역]`,
@@ -732,7 +766,7 @@ export const sajuEngine = {
       `- 시주(${pillars.hour.ganZhi}): 일간(${dm})기준 12운성 [${getTwelveStage(dm, pillars.hour.branch)}] (자좌운성: ${getTwelveStage(pillars.hour.stem, pillars.hour.branch)}) | 납음: ${NAYIN_MAP[pillars.hour.ganZhi]}`,
       ``,
       `[공망(旬空) · 12신살 · 주요 길신/흉살 전수 판정]`,
-      `- 공망(旬空): 일공망 [${dayKong.join(', ')}] (원국 내 일공망 해당 지지: ${kongHitCols.length > 0 ? kongHitCols.join(', ') : '없음'}) / 연공망 [${yearKong.join(', ')}]`,
+      `- 공망(旬空): 일공망 [${dayKong.join(', ')}] (원국 내 일공망 해당 지지: ${kongHitCols.length > 0 ? kongHitCols.join(' / ') : '없음'}) / 연공망 [${yearKong.join(', ')}] (원국 내 연공망 해당 지지: ${yearKongHitCols.length > 0 ? yearKongHitCols.join(' / ') : '없음'})`,
       `- 연지(${pillars.year.branch}) 기준 12신살: 연지=${getTwelveShensha(pillars.year.branch, pillars.year.branch)}, 월지=${getTwelveShensha(pillars.year.branch, pillars.month.branch)}, 일지=${getTwelveShensha(pillars.year.branch, pillars.day.branch)}, 시지=${getTwelveShensha(pillars.year.branch, pillars.hour.branch)}`,
       `- 일지(${pillars.day.branch}) 기준 12신살: 연지=${getTwelveShensha(pillars.day.branch, pillars.year.branch)}, 월지=${getTwelveShensha(pillars.day.branch, pillars.month.branch)}, 일지=${getTwelveShensha(pillars.day.branch, pillars.day.branch)}, 시지=${getTwelveShensha(pillars.day.branch, pillars.hour.branch)}`,
       `- 길신 및 흉살 전수 목록 (${shenshaHits.length}건): ${shenshaHits.length > 0 ? shenshaHits.join(', ') : '해당 없음'}`,
