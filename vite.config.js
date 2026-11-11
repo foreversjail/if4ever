@@ -436,6 +436,33 @@ function replaceHeadSeo(html, { title, description, canonicalUrl, jsonLdObj }) {
   return out;
 }
 
+/**
+ * Supports clean `/manual` URL in local `vite dev` and `vite preview`
+ * matching Cloudflare Workers Static Assets (`html_handling: "drop-trailing-slash"`).
+ */
+function manualCleanUrlPlugin() {
+  const rewriteManual = (req, _res, next) => {
+    if (req.url) {
+      const qIdx = req.url.indexOf('?');
+      const pathname = qIdx >= 0 ? req.url.slice(0, qIdx) : req.url;
+      const search = qIdx >= 0 ? req.url.slice(qIdx) : '';
+      if (pathname === '/manual' || pathname === '/manual/') {
+        req.url = `/manual.html${search}`;
+      }
+    }
+    next();
+  };
+  return {
+    name: 'if4ever-manual-clean-url',
+    configureServer(server) {
+      server.middlewares.use(rewriteManual);
+    },
+    configurePreviewServer(server) {
+      server.middlewares.use(rewriteManual);
+    },
+  };
+}
+
 function selectiveCoreObfuscationPlugin() {
   return {
     name: 'selective-core-obfuscation',
@@ -535,7 +562,7 @@ function seoStaticPagesPlugin() {
         fs.unlinkSync(legacyRedirectsPath);
       }
 
-      // 2.5 Mirror public/manual.html into dist/manual/index.html as well so both /manual.html#id and /manual#id work
+      // 2.5 Mirror public/manual.html into dist/manual/index.html as well so clean URL /manual#id serves 200 OK without redirect
       const builtManualPath = path.join(outDir, 'manual.html');
       if (fs.existsSync(builtManualPath)) {
         const manualHtml = fs.readFileSync(builtManualPath, 'utf8');
@@ -604,10 +631,10 @@ function seoStaticPagesPlugin() {
         fs.writeFileSync(path.join(routeDir, 'index.html'), routeHtml, 'utf8');
       }
 
-      // 4. Generate sitemap.xml with clean URLs (no /#/)
+      // 4. Generate sitemap.xml with clean URLs (no /#/ and no redirecting .html)
       const sitemapUrls = [
         `  <url>\n    <loc>${SITE_ORIGIN}/</loc>\n    <lastmod>${todayIso}</lastmod>\n    <changefreq>weekly</changefreq>\n    <priority>1.0</priority>\n  </url>`,
-        `  <url>\n    <loc>${SITE_ORIGIN}/manual.html</loc>\n    <lastmod>${todayIso}</lastmod>\n    <changefreq>weekly</changefreq>\n    <priority>0.9</priority>\n  </url>`,
+        `  <url>\n    <loc>${SITE_ORIGIN}/manual</loc>\n    <lastmod>${todayIso}</lastmod>\n    <changefreq>weekly</changefreq>\n    <priority>0.9</priority>\n  </url>`,
         ...SEO_ROUTES.map(
           (route) =>
             `  <url>\n    <loc>${SITE_ORIGIN}/${route.id}</loc>\n    <lastmod>${todayIso}</lastmod>\n    <changefreq>weekly</changefreq>\n    <priority>0.8</priority>\n  </url>`
@@ -629,7 +656,11 @@ function offlineServiceWorkerPlugin() {
     },
     closeBundle() {
       const assetsDir = path.join(outDir, 'assets');
-      const assetUrls = ['/', '/index.html', '/manual.html'];
+      // IMPORTANT: Use canonical clean paths ('/', '/manual') rather than '/index.html' or '/manual.html'.
+      // On Cloudflare Workers Assets (html_handling: "drop-trailing-slash"), '.html' URLs return 307 redirects,
+      // and serving a cached Response with `redirected === true` to a navigation request (`redirect: "manual"`)
+      // causes Chromium to abort with ERR_FAILED.
+      const assetUrls = ['/', '/manual'];
       if (fs.existsSync(path.join(outDir, 'favicon.svg'))) {
         assetUrls.push('/favicon.svg');
       }
@@ -655,9 +686,16 @@ function offlineServiceWorkerPlugin() {
       };
       walkCards(cardsDir);
       const cacheTag = `if4ever-offline-${Date.now().toString(36)}`;
-      const swSource = `const CACHE_NAME=${JSON.stringify(cacheTag)};const PRECACHE=${JSON.stringify(
-        assetUrls
-      )};self.addEventListener("install",e=>{self.skipWaiting();e.waitUntil(caches.open(CACHE_NAME).then(c=>c.addAll(PRECACHE)))});self.addEventListener("activate",e=>{e.waitUntil(caches.keys().then(ks=>Promise.all(ks.filter(k=>k!==CACHE_NAME).map(k=>caches.delete(k)))).then(()=>self.clients.claim()))});self.addEventListener("fetch",e=>{if(e.request.method!=="GET")return;const u=new URL(e.request.url);if(u.origin!==self.location.origin)return;e.respondWith(caches.open(CACHE_NAME).then(async c=>{const hit=(await c.match(u.pathname,{ignoreVary:true}))||(await c.match(e.request,{ignoreVary:true}));if(hit)return hit;try{const res=await fetch(e.request);if(res&&res.ok)c.put(u.pathname,res.clone());return res;}catch(err){if(e.request.mode==="navigate")return(await c.match("/index.html",{ignoreVary:true}))||Response.error();throw err;}}))});\n`;
+      const swSource = [
+        `const CACHE_NAME=${JSON.stringify(cacheTag)};`,
+        `const PRECACHE=${JSON.stringify(assetUrls)};`,
+        `function cleanResponse(r){if(!r||!r.redirected)return Promise.resolve(r);return r.blob().then(b=>new Response(b,{status:r.status,statusText:r.statusText,headers:r.headers}));}`,
+        `function normDoc(p){if(p==="/index.html")return"/";if(p==="/manual.html"||p==="/manual/")return"/manual";if(p.length>1&&p.endsWith("/"))return p.slice(0,-1);return p;}`,
+        `self.addEventListener("install",e=>{self.skipWaiting();e.waitUntil(caches.open(CACHE_NAME).then(c=>Promise.all(PRECACHE.map(u=>fetch(u,{credentials:"same-origin"}).then(r=>r&&r.ok?cleanResponse(r).then(cl=>c.put(u,cl)):undefined).catch(()=>{})))))});`,
+        `self.addEventListener("activate",e=>{e.waitUntil(caches.keys().then(ks=>Promise.all(ks.filter(k=>k!==CACHE_NAME).map(k=>caches.delete(k)))).then(()=>self.clients.claim()))});`,
+        `self.addEventListener("fetch",e=>{if(e.request.method!=="GET")return;const u=new URL(e.request.url);if(u.origin!==self.location.origin)return;if(e.request.mode==="navigate"){e.respondWith((async()=>{const c=await caches.open(CACHE_NAME);const np=normDoc(u.pathname);try{const r=await fetch(e.request);if(r&&r.type==="opaqueredirect")return r;if(r&&r.ok){const cl=await cleanResponse(r);c.put(np,cl.clone());return cl;}return r;}catch(err){const hit=(await c.match(np,{ignoreVary:true}))||(np==="/manual"?null:await c.match("/",{ignoreVary:true}));if(hit)return cleanResponse(hit);return Response.error();}})());return;}e.respondWith(caches.open(CACHE_NAME).then(async c=>{const hit=(await c.match(u.pathname,{ignoreVary:true}))||(await c.match(e.request,{ignoreVary:true}));if(hit)return cleanResponse(hit);const r=await fetch(e.request);if(r&&r.ok){const cl=await cleanResponse(r);c.put(u.pathname,cl.clone());return cl;}return r;}))});`,
+        '',
+      ].join('\n');
       fs.writeFileSync(path.join(outDir, 'sw.js'), swSource, 'utf8');
     },
   };
@@ -669,6 +707,7 @@ export default defineConfig(({ mode }) => {
   return {
     appType: 'spa',
     plugins: [
+      manualCleanUrlPlugin(),
       ...(!disableObfuscation
         ? [selectiveCoreObfuscationPlugin(), seoStaticPagesPlugin(), offlineServiceWorkerPlugin()]
         : [offlineServiceWorkerPlugin()]),
@@ -700,7 +739,7 @@ export default defineConfig(({ mode }) => {
           ? {
               inlineDynamicImports: true,
             }
-            : {
+          : {
               manualChunks(id) {
                 const normalizedId = id.replace(/\\/g, '/');
                 if (normalizedId.includes('/src/data/offlineCities')) {

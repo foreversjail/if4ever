@@ -849,7 +849,7 @@ function syncGlobalHeaderDOM(state) {
   if (manualTopBtn) {
     const activeRoute = getCurrentRoute();
     const activeEngine = activeRoute.type === 'engine' ? getEngineById(activeRoute.engineId) : null;
-    const mBase = `/manual.html?lang=${state.lang}`;
+    const mBase = `/manual?lang=${state.lang}`;
     manualTopBtn.setAttribute('href', activeEngine ? `${mBase}#${activeEngine.id}` : mBase);
   }
 
@@ -1667,7 +1667,7 @@ async function syncWorkspaceView(
   if (badgeCatEl) badgeCatEl.textContent = engine.category;
   if (badgeSchoolEl) badgeSchoolEl.textContent = getEngineSchool(engine, state.lang);
   if (wsManualBtnEl) {
-    wsManualBtnEl.setAttribute('href', `/manual.html?lang=${state.lang}#${engine.id}`);
+    wsManualBtnEl.setAttribute('href', `/manual?lang=${state.lang}#${engine.id}`);
     wsManualBtnEl.title = isEn
       ? `Read ${engine.nameEn} (#${engine.id}) in Archive Manual`
       : `${engine.nameKo} (#${engine.id}) 상세 해설 및 판독 매뉴얼 보기`;
@@ -1739,7 +1739,7 @@ function bootstrap() {
   if (import.meta.env.PROD) {
     installProductionInspectionGuard();
     if (typeof navigator !== 'undefined' && 'serviceWorker' in navigator) {
-      navigator.serviceWorker.register('/sw.js').catch(() => {});
+      navigator.serviceWorker.register('/sw.js', { updateViaCache: 'none' }).then((reg) => reg.update()).catch(() => {});
     }
   }
 

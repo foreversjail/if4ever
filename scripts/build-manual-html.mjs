@@ -667,7 +667,7 @@ const fullHtml = `<!DOCTYPE html>
     />
     <meta name="theme-color" content="#F7F7F5" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
-    <link rel="canonical" href="https://if4ever.ywsz.work/manual.html" />
+    <link rel="canonical" href="https://if4ever.ywsz.work/manual" />
     <style>
       :root {
         --bg: #f7f7f5;
@@ -1552,6 +1552,10 @@ const fullHtml = `<!DOCTYPE html>
 
         if (filterInput) {
           filterInput.addEventListener('input', applyFilterQuery);
+        }
+
+        if (typeof navigator !== 'undefined' && 'serviceWorker' in navigator && window.location.protocol === 'https:') {
+          navigator.serviceWorker.register('/sw.js', { updateViaCache: 'none' }).then((reg) => reg.update()).catch(() => {});
         }
       })();
     </script>
