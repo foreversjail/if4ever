@@ -145,7 +145,7 @@ function renderHeaderActions(headerActionsEl, route, lang) {
     const loginLink = document.createElement('a');
     loginLink.href = getGoogleLoginHref(returnTo);
     loginLink.className = 'btn-mono btn-solid';
-    loginLink.textContent = isEn ? '🔑 Google Sign Up / Login' : '🔑 Google 회원가입 / 로그인';
+    loginLink.textContent = isEn ? 'Google Sign Up / Login' : 'Google 회원가입 / 로그인';
     headerActionsEl.appendChild(loginLink);
     return;
   }
@@ -274,8 +274,8 @@ function buildLoginRequiredGate(route, lang) {
   googleBtn.href = getGoogleLoginHref(returnTo);
   googleBtn.className = 'btn-mono btn-solid board-google-btn';
   googleBtn.textContent = isEn
-    ? '🔑 Continue with Google (Sign Up / Login)'
-    : '🔑 Google 계정으로 회원가입 / 로그인';
+    ? 'Continue with Google (Sign Up / Login)'
+    : 'Google 계정으로 회원가입 / 로그인';
 
   actions.appendChild(googleBtn);
   card.append(badge, title, list, actions);
@@ -660,7 +660,7 @@ function renderCommentSection(post, flatComments, route, lang, refreshDetail) {
     const link = document.createElement('a');
     link.href = getGoogleLoginHref(route.path);
     link.className = 'btn-mono';
-    link.textContent = isEn ? '🔑 Google Login' : '🔑 Google 로그인';
+    link.textContent = isEn ? 'Google Login' : 'Google 로그인';
     loginPrompt.append(msg, link);
     section.appendChild(loginPrompt);
   }

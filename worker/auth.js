@@ -186,14 +186,18 @@ export function maskEmail(email) {
   return `${visible}***@${domain}`;
 }
 
+export function cleanSecretValue(val) {
+  return String(val ?? '').trim().replace(/^(['"])(.*)\1$/, '$2').trim();
+}
+
 export function isConfiguredAdminEmail(email, env) {
-  const rawList = String(env.ADMIN_EMAILS || '').trim();
+  const rawList = cleanSecretValue(env.ADMIN_EMAILS);
   if (!rawList || !email) return false;
   const normalizedTarget = String(email).trim().toLowerCase();
   const set = new Set(
     rawList
       .split(',')
-      .map((s) => s.trim().toLowerCase())
+      .map((s) => cleanSecretValue(s).toLowerCase())
       .filter(Boolean)
   );
   return set.has(normalizedTarget);
@@ -211,16 +215,17 @@ export async function hashIpAddress(request, env) {
 }
 
 export function getGoogleCallbackUrl(requestUrl, env) {
-  if (env.GOOGLE_REDIRECT_URI) {
-    return String(env.GOOGLE_REDIRECT_URI).trim();
+  const customRedirect = cleanSecretValue(env.GOOGLE_REDIRECT_URI);
+  if (customRedirect) {
+    return customRedirect;
   }
   return `${requestUrl.origin}/api/auth/google/callback`;
 }
 
 export function buildGoogleAuthUrl({ clientId, redirectUri, state }) {
   const params = new URLSearchParams({
-    client_id: clientId,
-    redirect_uri: redirectUri,
+    client_id: cleanSecretValue(clientId),
+    redirect_uri: cleanSecretValue(redirectUri),
     response_type: 'code',
     scope: 'openid email profile',
     state,
@@ -235,9 +240,9 @@ export async function exchangeGoogleCodeForProfile({ code, clientId, clientSecre
     headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
     body: new URLSearchParams({
       code,
-      client_id: clientId,
-      client_secret: clientSecret,
-      redirect_uri: redirectUri,
+      client_id: cleanSecretValue(clientId),
+      client_secret: cleanSecretValue(clientSecret),
+      redirect_uri: cleanSecretValue(redirectUri),
       grant_type: 'authorization_code',
     }).toString(),
   });

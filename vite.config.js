@@ -580,8 +580,8 @@ function seoStaticPagesPlugin() {
       // 3. Generate dedicated static HTML for each of the 26 clean URLs (/saju, /tarot, /liuyao, ...)
       for (const route of SEO_ROUTES) {
         const canonicalUrl = `${SITE_ORIGIN}/${route.id}`;
-        const pageTitle = `${route.no}-${route.nameKo} (${route.nameEn}) | IF4EVER`;
-        const pageDesc = `${route.desc} IF4EVER 무손실 원시 데이터 아카이브.`;
+        const pageTitle = `${route.no}-${route.nameKo} (${route.nameEn})`;
+        const pageDesc = `${route.desc} IF4EVER.`;
 
         const routeJsonLd = {
           '@context': 'https://schema.org',
