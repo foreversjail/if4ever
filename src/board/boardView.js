@@ -672,7 +672,7 @@ function renderCommentSection(post, flatComments, route, lang, refreshDetail) {
     textarea.maxLength = 2000;
     textarea.placeholder = isEn
       ? 'Write an anonymous plain-text comment...'
-      : '댓글을 입력하세요... (플레인 텍스트 · 익명 등록)';
+      : '댓글을 입력하세요...';
 
     const submitRow = document.createElement('div');
     submitRow.className = 'board-comment-form-actions';
@@ -824,7 +824,7 @@ function renderCommentSection(post, flatComments, route, lang, refreshDetail) {
             const targetAuthor = formatCommentAuthorLabel(node, lang);
             rArea.placeholder = isEn
               ? `Reply to ${targetAuthor}...`
-              : `${targetAuthor}님에게 답글 입력... (플레인 텍스트)`;
+              : `${targetAuthor}님에게 답글 입력...`;
 
             const rBtns = document.createElement('div');
             rBtns.className = 'board-comment-form-actions';
