@@ -64,6 +64,7 @@ const savedCart = safeReadJson(STORAGE_KEYS.CART, safeReadJson('if4ever.cart.v1'
 const savedProfiles = safeReadJson(STORAGE_KEYS.PROFILES, []);
 
 const VALID_TIME_BASES = ['natal', 'horary', 'seed'];
+const VALID_GEO_MODES = ['preset', 'search', 'manual'];
 const VALID_LANGS = ['ko', 'en'];
 
 const explicitStoredLang = safeReadRaw(STORAGE_KEYS.LANG);
@@ -79,6 +80,12 @@ const initialLang = VALID_LANGS.includes(explicitStoredLang)
 
 const initialPresetId = savedState.geo?.presetCityId ?? 'kr-seoul';
 const initialPresetCity = findPresetCityById(initialPresetId);
+const initialGeoInputMode =
+  initialPresetId && initialPresetId !== 'custom'
+    ? 'preset'
+    : VALID_GEO_MODES.includes(savedState.geoInputMode)
+    ? savedState.geoInputMode
+    : 'search';
 
 const state = {
   lang: initialLang,
@@ -87,6 +94,7 @@ const state = {
   visualStageCollapsed: Boolean(savedState.visualStageCollapsed ?? false),
   cartDrawerOpen: false,
   directoryFilter: 'ALL',
+  geoInputMode: initialGeoInputMode,
 
   // Row 1: Spatio-Temporal + CSPRNG Seed Data (3 bases: natal | horary | seed)
   timeBasis: VALID_TIME_BASES.includes(savedState.timeBasis) ? savedState.timeBasis : 'natal',
@@ -129,10 +137,10 @@ const state = {
         : initialPresetCity?.ianaTz ?? (initialPresetId === 'kr-seoul' ? 'Asia/Seoul' : ''),
   },
 
-  // Row 3: Question & Prompt Template Preset
+  // Row 3: Question & Prompt Template Preset (Session-volatile: cleared on page reload/revisit unless hydrated from URL)
   prompt: {
-    question: savedState.prompt?.question || '',
-    preset: savedState.prompt?.preset || 'none',
+    question: '',
+    preset: 'none',
   },
 
   // Per-engine extension control slot state
@@ -272,7 +280,10 @@ function hydrateFromUrlQuery() {
     state.geo.utcOffset = Math.max(-12, Math.min(14, Number(tz)));
   }
   if (loc) state.geo.label = loc;
-  if (city) state.geo.presetCityId = city;
+  if (city) {
+    state.geo.presetCityId = city;
+    state.geoInputMode = city !== 'custom' ? 'preset' : state.geoInputMode;
+  }
 
   if (itz !== null) {
     state.geo.ianaTz = itz.trim();
@@ -321,13 +332,13 @@ function persistState() {
     controlsCollapsed: state.controlsCollapsed,
     visualStageCollapsed: state.visualStageCollapsed,
     timeBasis: state.timeBasis,
+    geoInputMode: state.geoInputMode,
     gender: state.gender,
     seed: state.seed,
     natal: state.natal,
     useTrueSolarTime: state.useTrueSolarTime,
     ziHourMode: state.ziHourMode,
     geo: state.geo,
-    prompt: state.prompt,
     engineOptions: state.engineOptions,
   });
   safeWriteJson(STORAGE_KEYS.CART, state.cart);
@@ -367,6 +378,14 @@ export function setCartDrawerOpen(open) {
 export function setDirectoryFilter(category) {
   state.directoryFilter = category || 'ALL';
   notify({ reason: 'directoryFilter' });
+}
+
+export function setGeoInputMode(mode) {
+  if (!VALID_GEO_MODES.includes(mode)) return;
+  if (state.geoInputMode === mode) return;
+  state.geoInputMode = mode;
+  persistState();
+  notify({ reason: 'geoMode' });
 }
 
 export function setLanguage(nextLang) {
@@ -476,7 +495,6 @@ export function updateGeoConfig(patch) {
 
 export function updatePromptConfig(patch) {
   state.prompt = { ...state.prompt, ...patch };
-  persistState();
   notify({ reason: 'prompt' });
 }
 
@@ -600,6 +618,14 @@ export function loadProfileById(profileId) {
           ? found.geo.ianaTz
           : presetCity?.ianaTz || '',
     };
+    if (state.geo.presetCityId && state.geo.presetCityId !== 'custom') {
+      state.geoInputMode = 'preset';
+    } else if (
+      String(state.geo.label || '').startsWith('수동 좌표') ||
+      String(state.geo.label || '').startsWith('Manual Coords')
+    ) {
+      state.geoInputMode = 'manual';
+    }
     syncActiveIanaUtcOffset();
   }
 

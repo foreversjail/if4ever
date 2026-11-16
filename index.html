@@ -51,38 +51,69 @@
   </head>
   <body>
     <div class="app-shell">
-      <header id="global-frame" class="global-frame">
-        <div class="global-topbar">
-          <a href="/" id="brand-logo" class="brand-link" title="디렉토리 메뉴판으로 이동">
-            <span class="brand-title">IF4EVER</span>
-            <span class="brand-sub">DIVINATION &amp; ORACLE ENGINE v2.0</span>
+      <!-- 사이트 공통 글로벌 헤더 (GNB) -->
+      <header id="site-gnb" class="site-gnb">
+        <a href="/" id="brand-logo" class="brand-link" title="디렉토리 메뉴판으로 이동">
+          <span class="brand-title">IF4EVER</span>
+          <span class="brand-sub">DIVINATION &amp; ORACLE ENGINE v3.0</span>
+        </a>
+        <nav class="gnb-nav" aria-label="사이트 주요 메뉴">
+          <a
+            href="/manual"
+            id="btn-manual-top"
+            class="btn-mono gnb-btn"
+            title="IF4EVER 전체 사용법 및 26대 점술 체계 판독 매뉴얼 보기"
+          >
+            📖 매뉴얼
           </a>
-          <div class="topbar-actions topbar-main-actions">
-            <a
-              href="/manual"
-              id="btn-manual-top"
-              class="btn-mono"
-              title="IF4EVER 전체 사용법 및 26대 점술 체계 판독 매뉴얼 보기"
-            >
-              📖 매뉴얼 보기
-            </a>
-            <button type="button" id="btn-collapse-controls" class="btn-mono">▲ 입력 접기</button>
+          <a
+            href="/notice"
+            id="btn-notice-top"
+            class="btn-mono gnb-btn"
+            data-gnb-route="/notice"
+            title="IF4EVER 업데이트 내역 및 공지사항"
+          >
+            📢 공지사항
+          </a>
+          <a
+            href="/community"
+            id="btn-community-top"
+            class="btn-mono gnb-btn"
+            data-gnb-route="/community"
+            title="IF4EVER 익명 커뮤니티 게시판"
+          >
+            💬 커뮤니티
+          </a>
+          <span class="gnb-divider" aria-hidden="true"></span>
+          <button
+            type="button"
+            id="btn-lang-toggle"
+            class="btn-mono gnb-lang-btn"
+            title="Switch to English / 영어로 전환"
+          >
+            🌐 EN
+          </button>
+        </nav>
+      </header>
+
+      <!-- 점술 연산 데이터 컨트롤 패널 (디렉토리 및 개별 엔진 화면 전용) -->
+      <section id="global-frame" class="global-frame" aria-label="점술 연산 데이터 설정">
+        <div class="control-panel-topbar">
+          <div class="control-panel-heading">
+            <span id="control-panel-badge" class="control-panel-badge">INPUT CONFIG</span>
+            <span id="control-panel-title" class="control-panel-title">점술 데이터 입력</span>
+            <span id="control-panel-hint" class="control-panel-hint">보려는 점술에 필요한 항목만 선택해 입력하세요</span>
+          </div>
+          <div class="topbar-actions control-panel-actions">
             <button
               type="button"
               id="btn-cart-drawer"
               class="btn-mono"
               title="프롬프트 번들 장바구니 (0개 시스템 담김)"
             >
-              번들 (0)
+              📦 번들 (0)
             </button>
-            <button
-              type="button"
-              id="btn-lang-toggle"
-              class="btn-mono"
-              title="Switch to English / 영어로 전환"
-            >
-              🌐 EN
-            </button>
+            <button type="button" id="btn-collapse-controls" class="btn-mono">▲ 입력 접기</button>
           </div>
         </div>
 
@@ -103,23 +134,37 @@
           <!-- 입력 행 1: 시공간 데이터 & 난수 시드 -->
           <div class="control-row">
             <div class="row-head">
-              <span class="row-index">ROW 01 // TIME</span>
-              <span class="row-title">시공간 데이터</span>
+              <span class="row-index">ROW 01 // BASIS</span>
+              <span class="row-title">시간 · 시드 기준</span>
             </div>
             <div class="row-body">
               <div class="control-cluster control-cluster-basis">
                 <div class="segmented-group segmented-basis" role="tablist" aria-label="시공간·시드 기준 전환">
                   <button type="button" class="segmented-btn is-active" data-basis-btn="natal">
-                    출생 기준 (Natal)
+                    출생 정보 (사주·별자리)
                   </button>
                   <button type="button" class="segmented-btn" data-basis-btn="horary">
-                    점사/현재 기준 (Horary)
+                    점사 시각 (호라리·시점)
                   </button>
                   <button type="button" class="segmented-btn" data-basis-btn="seed">
-                    난수 시드 (Seed)
+                    난수 시드 (타로·역학점)
                   </button>
                 </div>
+              </div>
 
+              <div id="basis-guide-banner" class="basis-guide-banner">
+                사주팔자·자미두수·네이탈 점성술 등 선천 명반(10종)에 사용됩니다. 타로·동전점만 보실 때는 입력하지 않으셔도 됩니다.
+              </div>
+
+              <!-- 패널 1: 출생 기준 입력폼 (단독 표시) -->
+              <div id="natal-form-group" class="basis-panel time-forms-bar">
+                <div class="time-form-group">
+                  <span class="field-tag time-form-tag">출생 생년월일시</span>
+                  <div class="time-inputs-pair">
+                    <input type="date" id="input-natal-date" class="input-mono" step="1" value="1995-05-15" />
+                    <input type="time" id="input-natal-time" class="input-mono" step="1" value="14:30:00" />
+                  </div>
+                </div>
                 <div class="field-inline field-gender">
                   <span class="field-tag">성별:</span>
                   <div class="segmented-group" role="radiogroup" aria-label="성별 선택">
@@ -129,38 +174,20 @@
                 </div>
               </div>
 
-              <div class="time-forms-bar">
-                <!-- 출생 기준 입력폼 -->
-                <div id="natal-form-group" class="time-form-group">
-                  <span class="field-tag time-form-tag">NATAL 생년월일시</span>
-                  <div class="time-inputs-pair">
-                    <input type="date" id="input-natal-date" class="input-mono" step="1" value="1995-05-15" />
-                    <input type="time" id="input-natal-time" class="input-mono" step="1" value="14:30:00" />
-                  </div>
-                </div>
-
-                <!-- 점사/현재 기준 입력폼 -->
-                <div id="horary-form-group" class="time-form-group is-inactive">
-                  <span class="field-tag time-form-tag">HORARY 점사/현재시각</span>
+              <!-- 패널 2: 점사/현재 기준 입력폼 (단독 표시) -->
+              <div id="horary-form-group" class="basis-panel time-forms-bar is-inactive">
+                <div class="time-form-group">
+                  <span class="field-tag time-form-tag">점사 / 현재 시각</span>
                   <div class="time-inputs-pair">
                     <input type="date" id="input-horary-date" class="input-mono" step="1" />
                     <input type="time" id="input-horary-time" class="input-mono" step="1" />
                   </div>
-                  <button type="button" id="btn-horary-now" class="btn-mono btn-now-refresh">Now 갱신</button>
+                  <button type="button" id="btn-horary-now" class="btn-mono btn-now-refresh">Now 현시각 갱신</button>
                 </div>
-
-                <span id="other-basis-summary" class="other-basis-summary"></span>
               </div>
 
-              <!-- CSPRNG 진성 난수 시드 결합 바 -->
-              <div id="entropy-status-bar" class="entropy-status-bar is-inactive">
-                <div class="entropy-status-readout">
-                  <span id="entropy-pulse-dot" class="entropy-dot" aria-hidden="true"></span>
-                  <span>Web Crypto CSPRNG + 물리 엔트로피:</span>
-                  <strong id="entropy-pool-hash">0x00000000</strong>
-                  <span class="entropy-divider">|</span>
-                  <span>수집 샘플 <strong id="entropy-sample-count">0</strong>회</span>
-                </div>
+              <!-- 패널 3: CSPRNG 진성 난수 시드 결합 바 (단독 표시) -->
+              <div id="entropy-status-bar" class="basis-panel entropy-status-bar is-inactive">
                 <div class="seed-control-group">
                   <label class="field-inline seed-field">
                     <span class="field-tag">SEED 난수 시드:</span>
@@ -177,9 +204,16 @@
                     🎲 새 난수 시드
                   </button>
                 </div>
+                <div class="entropy-status-readout">
+                  <span id="entropy-pulse-dot" class="entropy-dot" aria-hidden="true"></span>
+                  <span>Web Crypto CSPRNG + 물리 엔트로피:</span>
+                  <strong id="entropy-pool-hash">0x00000000</strong>
+                  <span class="entropy-divider">|</span>
+                  <span>수집 샘플 <strong id="entropy-sample-count">0</strong>회</span>
+                </div>
               </div>
 
-              <div class="solar-status-bar">
+              <div id="solar-status-bar" class="solar-status-bar">
                 <label class="checkbox-square">
                   <input type="checkbox" id="chk-true-solar" checked />
                   <span>진태양시 자동 보정 (경도+균시차)</span>
@@ -207,15 +241,34 @@
           <!-- 입력 행 2: 듀얼 지리정보 (방식 A + B) -->
           <div class="control-row">
             <div class="row-head">
-              <span class="row-index">ROW 02 // GEO A+B</span>
-              <span class="row-title">듀얼 지리정보</span>
+              <span class="row-index">ROW 02 // LOCATION</span>
+              <span class="row-title">출생 · 관측 장소</span>
             </div>
             <div class="row-body">
-              <div class="geo-grid">
-                <!-- 방식 A: 내장 50개 도시 + GPS -->
-                <div class="geo-method-box geo-method-preset">
-                  <span class="field-tag">A 내장</span>
-                  <select id="select-preset-city" class="input-mono input-grow">
+              <div class="geo-top-bar">
+                <div class="geo-active-badge">
+                  <span class="geo-pin" aria-hidden="true">📍</span>
+                  <span id="geo-active-label" class="geo-active-label">적용 지점: 서울특별시 (중구·종로) (UTC+9)</span>
+                </div>
+                <div class="geo-mode-cluster">
+                  <div class="segmented-group segmented-geo" role="tablist" aria-label="장소 선택 방식 전환">
+                    <button type="button" class="segmented-btn is-active" data-geo-tab="preset">
+                      주요 도시 선택
+                    </button>
+                    <button type="button" class="segmented-btn" data-geo-tab="search">
+                      전체 도시 검색
+                    </button>
+                    <button type="button" class="segmented-btn" data-geo-tab="manual">
+                      수동 좌표 입력
+                    </button>
+                  </div>
+                  <button type="button" id="btn-gps-detect" class="btn-mono btn-gps">📍 현위치 GPS</button>
+                </div>
+              </div>
+
+              <!-- 장소 방식 1: 내장 주요 도시 목록 -->
+              <div id="geo-panel-preset" class="geo-panel geo-method-box geo-method-preset" data-geo-panel="preset">
+                <select id="select-preset-city" class="input-mono input-grow">
                     <option value="custom">-- 수동 좌표 / 도시 검색 위치 --</option>
                     <optgroup label="한국 주요 시군구 (30)">
                       <option value="kr-seoul" selected>서울특별시 (중구·종로) (37.57, 126.98)</option>
@@ -272,25 +325,27 @@
                       <option value="wd-sydney">시드니 (Sydney, AU) (UTC+10)</option>
                     </optgroup>
                   </select>
-                  <button type="button" id="btn-gps-detect" class="btn-mono btn-gps">현재 위치 GPS</button>
-                </div>
+                <span id="geo-preset-hint" class="field-tag geo-method-hint">
+                  한국 주요 시·군·구 30곳 및 세계 주요 도시 20곳 중 하나를 선택하세요.
+                </span>
+              </div>
 
-                <!-- 방식 B: 오프라인 다국어 도시·행정구역 검색 -->
+              <!-- 장소 방식 2: 오프라인 다국어 도시·행정구역 검색 -->
+              <div id="geo-panel-search" class="geo-panel is-inactive" data-geo-panel="search">
                 <form id="form-city-search" class="geo-method-box geo-method-search" autocomplete="off">
-                  <span class="field-tag">B 검색</span>
                   <input
                     type="text"
                     id="input-city-query"
                     class="input-mono input-grow"
                     placeholder="전국 시·군·구 및 세계 도시 검색 (예: 광주, 고성, 해운대, Zurich)"
                   />
-                  <button type="submit" id="btn-city-search" class="btn-mono">검색</button>
+                  <button type="submit" id="btn-city-search" class="btn-mono btn-solid">검색</button>
                 </form>
+                <div id="city-search-results" class="city-search-results"></div>
               </div>
 
-              <div id="city-search-results" class="city-search-results"></div>
-
-              <div class="geo-coords-bar">
+              <!-- 장소 방식 3: 수동 위경도·타임존 직접 입력 -->
+              <div id="geo-panel-manual" class="geo-panel geo-coords-bar is-inactive" data-geo-panel="manual">
                 <label class="field-inline coord-field">
                   <span class="field-tag">Latitude:</span>
                   <input
@@ -327,7 +382,6 @@
                     value="9"
                   />
                 </label>
-                <span id="geo-active-label" class="geo-active-label">적용 지점: 서울특별시 (중구·종로) (UTC+9)</span>
               </div>
             </div>
           </div>
@@ -339,12 +393,24 @@
               <span class="row-title">질문 &amp; 템플릿</span>
             </div>
             <div class="row-body">
-              <input
-                type="text"
-                id="input-question"
-                class="input-mono question-input"
-                placeholder="점사 질문이나 분석 주제를 입력하세요..."
-              />
+              <div class="question-input-wrap">
+                <input
+                  type="text"
+                  id="input-question"
+                  class="input-mono question-input"
+                  placeholder="점사 질문이나 분석 주제를 입력하세요... (재접속 시 자동 초기화)"
+                />
+                <button
+                  type="button"
+                  id="btn-clear-question"
+                  class="btn-question-clear"
+                  title="질문 지우기"
+                  aria-label="질문 지우기"
+                  hidden
+                >
+                  ✕
+                </button>
+              </div>
               <div class="preset-radios" role="radiogroup" aria-label="프롬프트 템플릿 프리셋">
                 <label class="radio-chip">
                   <input type="radio" name="prompt-preset" value="none" checked />
@@ -397,7 +463,7 @@
             </div>
           </div>
         </div>
-      </header>
+      </section>
 
       <section id="cart-drawer-mount" hidden>
         <div class="cart-drawer">
@@ -1072,6 +1138,19 @@
             <pre class="raw-data-pre"><code id="workspace-raw-code"></code></pre>
           </div>
         </section>
+
+        <!-- 정적 뷰 3: 공지사항 / 커뮤니티 보드 컨테이너 (/notice, /community) -->
+        <section id="view-board" class="workspace-frame" hidden>
+          <div class="workspace-header">
+            <div class="workspace-title-group">
+              <button type="button" class="btn-mono" id="btn-board-back-dir">← DIRECTORY</button>
+              <span id="board-serial" class="workspace-serial">BOARD //</span>
+              <span id="board-title" class="workspace-name">공지사항</span>
+              <span id="board-sub" class="workspace-sub">IF4EVER OFFICIAL ARCHIVE</span>
+            </div>
+          </div>
+          <div id="board-body-mount" class="board-placeholder-body"></div>
+        </section>
       </main>
 
       <footer class="archive-footer">
@@ -1079,7 +1158,7 @@
           <strong>모든 천문·역학·오라클 연산 및 프로필 데이터는 외부 서버 전송 없이 브라우저 내부에서만 처리됩니다.</strong>
           <small id="footer-data-attribution"> · City &amp; Timezone Data: GeoNames (CC-BY 4.0) · Ephemeris: astronomy-engine (MIT)</small>
         </span>
-        <span>IF4EVER // 26 CANONICAL SYSTEMS LOSSLESS ARCHIVE</span>
+        <span>IF4EVER // 26 CANONICAL SYSTEMS ARCHIVE</span>
       </footer>
     </div>
 

@@ -50,6 +50,7 @@ import {
   setCartDrawerOpen,
   setControlsCollapsed,
   setDirectoryFilter,
+  setGeoInputMode,
   setSeedValue,
   setVisualStageCollapsed,
   subscribe,
@@ -144,10 +145,38 @@ function syncStaticI18nDOM(state) {
 
   const manualTopBtn = document.getElementById('btn-manual-top');
   if (manualTopBtn) {
-    manualTopBtn.textContent = isEn ? '📖 Manual' : '📖 매뉴얼 보기';
+    manualTopBtn.textContent = isEn ? '📖 Manual' : '📖 매뉴얼';
     manualTopBtn.title = isEn
       ? 'Open IF4EVER User Guide & 26 Divination Systems Archive Manual'
       : 'IF4EVER 전체 사용법 및 26대 점술 체계 판독 매뉴얼 보기';
+  }
+
+  const noticeTopBtn = document.getElementById('btn-notice-top');
+  if (noticeTopBtn) {
+    noticeTopBtn.textContent = isEn ? '📢 Notice' : '📢 공지사항';
+    noticeTopBtn.title = isEn
+      ? 'Official announcements and release notes'
+      : 'IF4EVER 업데이트 내역 및 공지사항';
+  }
+
+  const communityTopBtn = document.getElementById('btn-community-top');
+  if (communityTopBtn) {
+    communityTopBtn.textContent = isEn ? '💬 Community' : '💬 커뮤니티';
+    communityTopBtn.title = isEn
+      ? 'Anonymous divination & metaphysics community board'
+      : 'IF4EVER 익명 커뮤니티 게시판';
+  }
+
+  const cpTitle = document.getElementById('control-panel-title');
+  if (cpTitle) {
+    cpTitle.textContent = isEn ? 'Divination Input Setup' : '점술 데이터 입력';
+  }
+
+  const cpHint = document.getElementById('control-panel-hint');
+  if (cpHint) {
+    cpHint.textContent = isEn
+      ? 'Select and fill only the fields needed for your reading'
+      : '보려는 점술에 필요한 항목만 선택해 입력하세요';
   }
 
   const wsManualBtn = document.getElementById('btn-workspace-manual');
@@ -178,17 +207,17 @@ function syncStaticI18nDOM(state) {
   // Global Control Row Titles (ROW 01 ~ ROW 04)
   const rowTitles = document.querySelectorAll('#global-controls .control-row .row-title');
   const rowTitleList = isEn
-    ? ['Spatio-Temporal', 'Dual Geography', 'Question & Preset', 'Saved Profiles']
-    : ['시공간 데이터', '듀얼 지리정보', '질문 & 템플릿', '프로필 관리'];
+    ? ['Time & Seed', 'Location', 'Question & Preset', 'Saved Profiles']
+    : ['시간 · 시드 기준', '출생 · 관측 장소', '질문 & 템플릿', '프로필 관리'];
   rowTitles.forEach((el, idx) => {
     if (rowTitleList[idx]) el.textContent = rowTitleList[idx];
   });
 
   // ROW 01: Basis & Gender
   const basisLabels = {
-    natal: isEn ? 'Birth (Natal)' : '출생 기준 (Natal)',
-    horary: isEn ? 'Moment (Horary)' : '점사/현재 기준 (Horary)',
-    seed: isEn ? 'Crypto Seed' : '난수 시드 (Seed)',
+    natal: isEn ? 'Birth Data (Natal)' : '출생 정보 (사주·별자리)',
+    horary: isEn ? 'Cast Moment (Horary)' : '점사 시각 (호라리·시점)',
+    seed: isEn ? 'Random Seed (Oracle)' : '난수 시드 (타로·역학점)',
   };
   document.querySelectorAll('[data-basis-btn]').forEach((btn) => {
     const key = btn.getAttribute('data-basis-btn');
@@ -204,13 +233,13 @@ function syncStaticI18nDOM(state) {
   });
 
   const natalTag = document.querySelector('#natal-form-group .time-form-tag');
-  if (natalTag) natalTag.textContent = isEn ? 'NATAL Birth Date/Time' : 'NATAL 생년월일시';
+  if (natalTag) natalTag.textContent = isEn ? 'Birth Date & Time' : '출생 생년월일시';
 
   const horaryTag = document.querySelector('#horary-form-group .time-form-tag');
-  if (horaryTag) horaryTag.textContent = isEn ? 'HORARY Cast Date/Time' : 'HORARY 점사/현재시각';
+  if (horaryTag) horaryTag.textContent = isEn ? 'Cast / Current Time' : '점사 / 현재 시각';
 
   const nowBtn = document.getElementById('btn-horary-now');
-  if (nowBtn) nowBtn.textContent = isEn ? 'Set Now' : 'Now 갱신';
+  if (nowBtn) nowBtn.textContent = isEn ? 'Set Now' : 'Now 현시각 갱신';
 
   // Entropy Status Bar
   const entropyReadoutSpans = document.querySelectorAll('#entropy-status-bar .entropy-status-readout > span');
@@ -273,9 +302,23 @@ function syncStaticI18nDOM(state) {
     });
   }
 
-  // ROW 02: Geography Preset Select + Offline Multilingual City Search
-  const geoPresetTag = document.querySelector('.geo-method-preset .field-tag');
-  if (geoPresetTag) geoPresetTag.textContent = isEn ? 'A Preset' : 'A 내장';
+  // ROW 02: Exclusive Location Mode Tabs + Preset Select + Offline Multilingual City Search
+  const geoTabLabels = {
+    preset: isEn ? 'Major Cities' : '주요 도시 선택',
+    search: isEn ? 'Search City' : '전체 도시 검색',
+    manual: isEn ? 'Manual Coords' : '수동 좌표 입력',
+  };
+  document.querySelectorAll('[data-geo-tab]').forEach((btn) => {
+    const key = btn.getAttribute('data-geo-tab');
+    if (geoTabLabels[key]) btn.textContent = geoTabLabels[key];
+  });
+
+  const geoPresetHint = document.getElementById('geo-preset-hint');
+  if (geoPresetHint) {
+    geoPresetHint.textContent = isEn
+      ? 'Select one from 30 South Korean districts or 20 world major cities.'
+      : '한국 주요 시·군·구 30곳 및 세계 주요 도시 20곳 중 하나를 선택하세요.';
+  }
 
   const citySelect = document.getElementById('select-preset-city');
   if (citySelect) {
@@ -309,11 +352,8 @@ function syncStaticI18nDOM(state) {
 
   const gpsBtn = document.getElementById('btn-gps-detect');
   if (gpsBtn && !gpsBtn.disabled) {
-    gpsBtn.textContent = isEn ? 'Detect GPS' : '현재 위치 GPS';
+    gpsBtn.textContent = isEn ? '📍 Detect GPS' : '📍 현위치 GPS';
   }
-
-  const geoSearchTag = document.querySelector('.geo-method-search .field-tag');
-  if (geoSearchTag) geoSearchTag.textContent = isEn ? 'B Search' : 'B 검색';
 
   const citySearchInput = document.getElementById('input-city-query');
   if (citySearchInput) {
@@ -331,8 +371,15 @@ function syncStaticI18nDOM(state) {
   const qInput = document.getElementById('input-question');
   if (qInput) {
     qInput.placeholder = isEn
-      ? 'Enter your divination question or inquiry topic...'
-      : '점사 질문이나 분석 주제를 입력하세요...';
+      ? 'Enter your divination question or topic... (Auto-cleared on revisit)'
+      : '점사 질문이나 분석 주제를 입력하세요... (재접속 시 자동 초기화)';
+  }
+
+  const clearQBtn = document.getElementById('btn-clear-question');
+  if (clearQBtn) {
+    const clearLabel = isEn ? 'Clear question' : '질문 지우기';
+    clearQBtn.title = clearLabel;
+    clearQBtn.setAttribute('aria-label', clearLabel);
   }
 
   document.querySelectorAll('input[name="prompt-preset"]').forEach((radio) => {
@@ -469,6 +516,19 @@ function bindGlobalHeaderEvents() {
     navigate('/');
   });
 
+  document.querySelectorAll('[data-gnb-route]').forEach((link) => {
+    link.addEventListener('click', (e) => {
+      if (!isPlainLeftClick(e)) return;
+      e.preventDefault();
+      const target = link.getAttribute('data-gnb-route');
+      if (target) navigate(target);
+    });
+  });
+
+  document.getElementById('btn-board-back-dir')?.addEventListener('click', () => {
+    navigate('/');
+  });
+
   document.getElementById('btn-collapse-controls')?.addEventListener('click', () => {
     const s = getState();
     setControlsCollapsed(!s.controlsCollapsed);
@@ -571,6 +631,24 @@ function bindGlobalHeaderEvents() {
   // Row 2: Method A Preset City + GPS
   const cityResultsEl = document.getElementById('city-search-results');
 
+  document.querySelectorAll('[data-geo-tab]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const nextMode = btn.getAttribute('data-geo-tab');
+      if (!nextMode) return;
+      setGeoInputMode(nextMode);
+      if (nextMode === 'search') {
+        preloadOfflineCityDb().catch(() => {});
+        requestAnimationFrame(() => {
+          document.getElementById('input-city-query')?.focus();
+        });
+      } else if (nextMode === 'manual') {
+        requestAnimationFrame(() => {
+          document.getElementById('input-geo-lat')?.focus();
+        });
+      }
+    });
+  });
+
   document.getElementById('select-preset-city')?.addEventListener('change', (e) => {
     const city = findPresetCityById(e.target.value);
     if (!city) return;
@@ -621,7 +699,7 @@ function bindGlobalHeaderEvents() {
         );
       } finally {
         gpsBtn.disabled = false;
-        gpsBtn.textContent = getState().lang === 'en' ? 'Detect GPS' : '현재 위치 GPS';
+        gpsBtn.textContent = getState().lang === 'en' ? '📍 Detect GPS' : '📍 현위치 GPS';
       }
     });
   }
@@ -803,6 +881,15 @@ function bindGlobalHeaderEvents() {
     updatePromptConfig({ question: e.target.value });
   });
 
+  document.getElementById('btn-clear-question')?.addEventListener('click', () => {
+    const qInput = document.getElementById('input-question');
+    if (qInput) {
+      qInput.value = '';
+      qInput.focus();
+    }
+    updatePromptConfig({ question: '' });
+  });
+
   document.querySelectorAll('input[name="prompt-preset"]').forEach((radio) => {
     radio.addEventListener('change', (e) => {
       updatePromptConfig({ preset: e.target.value });
@@ -842,13 +929,22 @@ let renderedProfilesRef = null;
  */
 function syncGlobalHeaderDOM(state) {
   const isEn = state.lang === 'en';
+  const activeRoute = getCurrentRoute();
+  const isBoardRoute = activeRoute.type === 'notice' || activeRoute.type === 'community';
+  const activeEngine = activeRoute.type === 'engine' ? getEngineById(activeRoute.engineId) : null;
+
+  document.querySelectorAll('[data-gnb-route]').forEach((btn) => {
+    btn.classList.toggle('is-active', btn.getAttribute('data-gnb-route') === activeRoute.path);
+  });
+
   const frame = document.getElementById('global-frame');
+  if (frame) {
+    frame.hidden = isBoardRoute;
+  }
   frame?.classList.toggle('is-collapsed', state.controlsCollapsed);
 
   const manualTopBtn = document.getElementById('btn-manual-top');
   if (manualTopBtn) {
-    const activeRoute = getCurrentRoute();
-    const activeEngine = activeRoute.type === 'engine' ? getEngineById(activeRoute.engineId) : null;
     const mBase = `/manual?lang=${state.lang}`;
     manualTopBtn.setAttribute('href', activeEngine ? `${mBase}#${activeEngine.id}` : mBase);
   }
@@ -866,12 +962,14 @@ function syncGlobalHeaderDOM(state) {
 
   const cartBtn = document.getElementById('btn-cart-drawer');
   if (cartBtn) {
-    cartBtn.textContent = isEn ? `Bundle (${state.cart.length})` : `번들 (${state.cart.length})`;
+    cartBtn.textContent = isEn ? `📦 Bundle (${state.cart.length})` : `📦 번들 (${state.cart.length})`;
     cartBtn.title = isEn
       ? `Prompt Bundle Cart (${state.cart.length} systems)`
       : `프롬프트 번들 장바구니 (${state.cart.length}개 시스템 담김)`;
     cartBtn.classList.toggle('is-active', state.cartDrawerOpen || state.cart.length > 0);
   }
+
+  if (isBoardRoute) return;
 
   const isNatal = state.timeBasis === 'natal';
   const isHorary = state.timeBasis === 'horary';
@@ -909,8 +1007,48 @@ function syncGlobalHeaderDOM(state) {
   });
 
   document.getElementById('natal-form-group')?.classList.toggle('is-inactive', !isNatal);
-  document.getElementById('horary-form-group')?.classList.toggle('is-inactive', isNatal);
+  document.getElementById('horary-form-group')?.classList.toggle('is-inactive', !isHorary);
   document.getElementById('entropy-status-bar')?.classList.toggle('is-inactive', !isSeed);
+  document.getElementById('solar-status-bar')?.classList.toggle('is-inactive', isSeed);
+
+  const basisBanner = document.getElementById('basis-guide-banner');
+  if (basisBanner) {
+    let guideText = '';
+    if (isNatal) {
+      guideText = isEn
+        ? '💡 Used for Birth/Natal systems (BaZi, Zi Wei, Natal Astrology). Skip this if you only use Tarot or Oracle casts.'
+        : '💡 사주팔자·자미두수·네이탈 점성술 등 선천 명반(10종) 연산에 사용됩니다. 타로·동전점만 보실 때는 입력하지 않으셔도 됩니다.';
+    } else if (isHorary) {
+      guideText = isEn
+        ? '💡 Used for Horary/Moment divination (Qi Men, Da Liu Ren, Horary Astrology) and current transits. Auto-set to current time on load.'
+        : '💡 기문둔갑·대육임·서양 호라리 등 점사 시점국(5종) 및 운세 비교 기준 시각입니다. 접속 시 현재 시각으로 자동 세팅됩니다.';
+    } else {
+      guideText = isEn
+        ? '💡 Used for Oracle casts (Tarot, I Ching, Liu Yao, Runes). Auto-generated via CSPRNG + physical entropy—no manual input needed.'
+        : '💡 타로·주역·육효·룬 등 오라클 추첨(11종)에 사용됩니다. 물리 엔트로피로 자동 생성되므로 직접 건드리지 않으셔도 됩니다.';
+    }
+    if (activeEngine) {
+      const engTitle = isEn ? activeEngine.nameEn : activeEngine.nameKo;
+      if (activeEngine.id === 'west-transit' || activeEngine.id === 'sukuyo' || activeEngine.id === 'kyusei') {
+        guideText = isEn
+          ? `✓ [${engTitle}] cross-analyzes Birth Data (Natal) with Cast Moment (Horary/Target Date).`
+          : `✓ 현재 열람 중인 [${engTitle}]은 '출생 정보'와 '점사 시각(비교 기준일)'을 함께 참조합니다.`;
+      } else if (activeEngine.preferredBasis === 'natal') {
+        guideText = isEn
+          ? `✓ [${engTitle}] computes from your Birth Data (Natal) below.`
+          : `✓ 현재 열람 중인 [${engTitle}]은 아래 '출생 정보'만 입력하시면 됩니다.`;
+      } else if (activeEngine.preferredBasis === 'horary') {
+        guideText = isEn
+          ? `✓ [${engTitle}] casts from the Cast Moment (Horary) below.`
+          : `✓ 현재 열람 중인 [${engTitle}]은 아래 '점사 시각'을 기준으로 산출됩니다.`;
+      } else if (activeEngine.preferredBasis === 'seed') {
+        guideText = isEn
+          ? `✓ [${engTitle}] draws from the Random Seed below (or click the Cast button in the workspace).`
+          : `✓ 현재 열람 중인 [${engTitle}]은 난수 시드로 추첨됩니다. (출생일시 입력 불필요)`;
+      }
+    }
+    basisBanner.textContent = guideText;
+  }
 
   const setInputSafely = (id, val) => {
     const el = document.getElementById(id);
@@ -929,17 +1067,6 @@ function syncGlobalHeaderDOM(state) {
   setInputSafely('input-horary-date', state.horary.date);
   setInputSafely('input-horary-time', state.horary.time);
   setInputSafely('input-seed-value', state.seed);
-
-  setTextSafely(
-    'other-basis-summary',
-    isNatal
-      ? isEn
-        ? `Horary: ${state.horary.date} ${state.horary.time}`
-        : `점사(Horary): ${state.horary.date} ${state.horary.time}`
-      : isEn
-      ? `Natal: ${state.natal.date} ${state.natal.time}`
-      : `출생(Natal): ${state.natal.date} ${state.natal.time}`
-  );
 
   const chkSolar = document.getElementById('chk-true-solar');
   if (chkSolar) chkSolar.checked = state.useTrueSolarTime;
@@ -965,6 +1092,14 @@ function syncGlobalHeaderDOM(state) {
   setTextSafely('solar-true-time', solarSnap.formatted.trueSolar);
 
   // Row 2 Geo
+  const activeGeoMode = state.geoInputMode || 'preset';
+  document.querySelectorAll('[data-geo-tab]').forEach((btn) => {
+    btn.classList.toggle('is-active', btn.getAttribute('data-geo-tab') === activeGeoMode);
+  });
+  document.querySelectorAll('[data-geo-panel]').forEach((panel) => {
+    panel.classList.toggle('is-inactive', panel.getAttribute('data-geo-panel') !== activeGeoMode);
+  });
+
   const citySelect = document.getElementById('select-preset-city');
   if (citySelect) {
     const cityOptionExists = Array.from(citySelect.options).some((o) => o.value === state.geo.presetCityId);
@@ -980,15 +1115,20 @@ function syncGlobalHeaderDOM(state) {
   document.documentElement.dataset.geoLon = String(state.geo.longitude);
   document.documentElement.dataset.geoIanaTz = String(state.geo.ianaTz || '');
   document.documentElement.dataset.geoUtcOffset = String(state.geo.utcOffset);
+  const coordsSummary = `${ Number(state.geo.latitude).toFixed(2) }°, ${ Number(state.geo.longitude).toFixed(2) }°`;
   setTextSafely(
     'geo-active-label',
     isEn
-      ? `Active Location: ${geoDisplayLabel} (${tzBadge})`
-      : `적용 지점: ${geoDisplayLabel} (${tzBadge})`
+      ? `Active: ${geoDisplayLabel} · ${coordsSummary} (${tzBadge})`
+      : `적용 지점: ${geoDisplayLabel} · ${coordsSummary} (${tzBadge})`
   );
 
   // Row 3 Question & Presets
   setInputSafely('input-question', state.prompt.question);
+  const clearQBtn = document.getElementById('btn-clear-question');
+  if (clearQBtn) {
+    clearQBtn.hidden = !state.prompt.question || state.prompt.question.length === 0;
+  }
   document.querySelectorAll('input[name="prompt-preset"]').forEach((radio) => {
     radio.checked = radio.value === state.prompt.preset;
   });
@@ -1018,8 +1158,13 @@ function syncGlobalHeaderDOM(state) {
         loadBtn.addEventListener('click', () => {
           const loaded = loadProfileById(p.id);
           if (loaded) {
+            const currState = getState();
+            const curRoute = getCurrentRoute();
+            if (curRoute.type === 'directory' && currState.timeBasis !== 'natal') {
+              updateTimeConfig({ timeBasis: 'natal' });
+            }
             showToast(
-              getState().lang === 'en'
+              currState.lang === 'en'
                 ? `Loaded profile: ${loaded.name} (${loaded.natal.date} ${loaded.natal.time})`
                 : `프로필 불러오기 완료: ${loaded.name} (${loaded.natal.date} ${loaded.natal.time})`
             );
@@ -1121,7 +1266,8 @@ let cartRenderSeq = 0;
 async function syncCartDrawer(state) {
   const mount = document.getElementById('cart-drawer-mount');
   if (!mount) return;
-  if (!state.cartDrawerOpen) {
+  const activeRoute = getCurrentRoute();
+  if (!state.cartDrawerOpen || activeRoute.type === 'notice' || activeRoute.type === 'community') {
     mount.hidden = true;
     return;
   }
@@ -1291,9 +1437,11 @@ function bindDirectoryEvents() {
 function syncDirectoryView(state) {
   const dirSection = document.getElementById('view-directory');
   const wsSection = document.getElementById('view-workspace');
+  const boardSection = document.getElementById('view-board');
   if (!dirSection) return;
   dirSection.hidden = false;
   if (wsSection) wsSection.hidden = true;
+  if (boardSection) boardSection.hidden = true;
   closeCardZoomModal();
 
   const isEn = state.lang === 'en';
@@ -1585,7 +1733,9 @@ async function syncWorkspaceView(
 ) {
   const dirSection = document.getElementById('view-directory');
   const wsSection = document.getElementById('view-workspace');
+  const boardSection = document.getElementById('view-board');
   if (dirSection) dirSection.hidden = true;
+  if (boardSection) boardSection.hidden = true;
   if (!wsSection) return;
   wsSection.hidden = false;
 
@@ -1732,6 +1882,51 @@ async function syncWorkspaceView(
   }
 }
 
+function syncBoardView(route, state) {
+  const dirSection = document.getElementById('view-directory');
+  const wsSection = document.getElementById('view-workspace');
+  const boardSection = document.getElementById('view-board');
+  if (dirSection) dirSection.hidden = true;
+  if (wsSection) wsSection.hidden = true;
+  if (!boardSection) return;
+  boardSection.hidden = false;
+  closeCardZoomModal();
+
+  const isEn = state.lang === 'en';
+  const isNotice = route.type === 'notice';
+  const serialEl = document.getElementById('board-serial');
+  const titleEl = document.getElementById('board-title');
+  const subEl = document.getElementById('board-sub');
+  const bodyEl = document.getElementById('board-body-mount');
+
+  if (serialEl) serialEl.textContent = isNotice ? 'NOTICE //' : 'COMMUNITY //';
+  if (titleEl) {
+    titleEl.textContent = isNotice
+      ? isEn
+        ? 'Announcements & Release Notes'
+        : '공지사항'
+      : isEn
+      ? 'Anonymous Community Board'
+      : '익명 커뮤니티';
+  }
+  if (subEl) {
+    subEl.textContent = isNotice
+      ? 'IF4EVER v3.0 OFFICIAL UPDATES'
+      : isEn
+      ? 'ANONYMOUS DIVINATION & ORACLE FORUM'
+      : '역학 · 점성술 · 오라클 자유 익명 게시판';
+  }
+  if (bodyEl) {
+    bodyEl.textContent = isNotice
+      ? isEn
+        ? 'Notice board module will be connected in Step 2 of the v3.0 update.'
+        : 'v3.0 업데이트 2단계에서 공지사항 게시판 기능이 연결됩니다.'
+      : isEn
+      ? 'Anonymous community board module will be connected in Step 2 of the v3.0 update.'
+      : 'v3.0 업데이트 2단계에서 익명 커뮤니티 게시판 기능이 연결됩니다.';
+  }
+}
+
 /**
  * Main Route + State Orchestrator
  */
@@ -1769,6 +1964,17 @@ function bootstrap() {
     updateDocumentSeoMeta(route, activeEngine, state.lang);
     syncGlobalHeaderDOM(state);
     syncCartDrawer(state);
+
+    if (meta.reason === 'geoMode') {
+      return;
+    }
+
+    if (route.type === 'notice' || route.type === 'community') {
+      mountedWorkspaceEngineId = null;
+      latestVisualPayload = null;
+      syncBoardView(route, state);
+      return;
+    }
 
     if (meta.reason === 'prompt' && (!activeEngine || !activeEngine.evaluate)) {
       return;

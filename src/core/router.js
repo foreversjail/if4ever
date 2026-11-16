@@ -64,6 +64,20 @@ export function parsePathnameRoute(pathname = window.location.pathname) {
   }
 
   const slug = decodeURIComponent(segments[0]).toLowerCase();
+  if (slug === 'notice') {
+    return {
+      type: 'notice',
+      path: '/notice',
+      engineId: null,
+    };
+  }
+  if (slug === 'community') {
+    return {
+      type: 'community',
+      path: '/community',
+      engineId: null,
+    };
+  }
   return {
     type: 'engine',
     path: `/${slug}`,
@@ -143,6 +157,18 @@ export function updateDocumentSeoMeta(route, engine = null, lang = 'ko') {
       description = `${engine.description} — IF4EVER [${engine.category}] 무손실 원시 데이터 및 리추얼 시뮬레이션 워크스페이스.`;
     }
     canonicalUrl = `${SITE_ORIGIN}/${engine.id}`;
+  } else if (route?.type === 'notice') {
+    title = isEn ? 'Notice | IF4EVER' : '공지사항 | IF4EVER';
+    description = isEn
+      ? 'Official announcements and release notes for IF4EVER v3.0.'
+      : 'IF4EVER 업데이트 내역 및 공식 공지사항 안내.';
+    canonicalUrl = `${SITE_ORIGIN}/notice`;
+  } else if (route?.type === 'community') {
+    title = isEn ? 'Community | IF4EVER' : '커뮤니티 | IF4EVER';
+    description = isEn
+      ? 'IF4EVER anonymous divination & metaphysics community board.'
+      : 'IF4EVER 역학·오라클 자유 익명 게시판.';
+    canonicalUrl = `${SITE_ORIGIN}/community`;
   } else if (route?.type === 'engine' && route.engineId) {
     title = `404 Not Found (${route.engineId}) | IF4EVER`;
     canonicalUrl = `${SITE_ORIGIN}/${route.engineId}`;
