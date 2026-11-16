@@ -1,11 +1,11 @@
 /**
  * Clean History API Router (/, /:engineSlug) with Legacy Hash (#/:engineSlug) Auto-Upgrade
- * & Dynamic Client-Side SEO Meta Synchronization for https://if4ever.ywsz.work
+ * & Dynamic Client-Side SEO Meta Synchronization for https://if4ever.work
  */
 
 import { getEngineCodeLabel, getEngineDescription } from './i18n.js';
 
-export const SITE_ORIGIN = 'https://if4ever.ywsz.work';
+export const SITE_ORIGIN = 'https://if4ever.work';
 
 const DEFAULT_SEO = {
   ko: {
@@ -64,17 +64,23 @@ export function parsePathnameRoute(pathname = window.location.pathname) {
   }
 
   const slug = decodeURIComponent(segments[0]).toLowerCase();
+  const subSegment = segments[1] ? decodeURIComponent(segments[1]) : '';
+  const parsedPostId = /^\d+$/.test(subSegment) ? Number.parseInt(subSegment, 10) : null;
   if (slug === 'notice') {
     return {
       type: 'notice',
-      path: '/notice',
+      path: parsedPostId ? `/notice/${parsedPostId}` : '/notice',
+      basePath: '/notice',
+      postId: parsedPostId,
       engineId: null,
     };
   }
   if (slug === 'community') {
     return {
       type: 'community',
-      path: '/community',
+      path: parsedPostId ? `/community/${parsedPostId}` : '/community',
+      basePath: '/community',
+      postId: parsedPostId,
       engineId: null,
     };
   }
@@ -92,7 +98,14 @@ export function getCurrentRoute() {
 export function navigate(path = '/', { replace = false } = {}) {
   const cleanTarget = normalizePathname(path);
   const currentClean = normalizePathname(window.location.pathname);
-  const activeSearch = typeof window !== 'undefined' ? window.location.search || '' : '';
+  let activeSearch = '';
+  if (typeof window !== 'undefined' && window.location.search) {
+    const params = new URLSearchParams(window.location.search);
+    params.delete('signup');
+    params.delete('authError');
+    const s = params.toString();
+    activeSearch = s ? `?${s}` : '';
+  }
   const targetWithSearch = `${cleanTarget}${activeSearch}`;
 
   if (currentClean === cleanTarget && !window.location.hash) {

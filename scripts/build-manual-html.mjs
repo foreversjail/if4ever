@@ -667,7 +667,12 @@ const fullHtml = `<!DOCTYPE html>
     />
     <meta name="theme-color" content="#F7F7F5" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
-    <link rel="canonical" href="https://if4ever.ywsz.work/manual" />
+    <script>
+      if (location.hostname === 'if4ever.ywsz.work' || location.hostname === 'www.if4ever.ywsz.work' || location.hostname === 'www.if4ever.work') {
+        location.replace('https://if4ever.work' + location.pathname + location.search + location.hash);
+      }
+    </script>
+    <link rel="canonical" href="https://if4ever.work/manual" />
     <style>
       :root {
         --bg: #f7f7f5;

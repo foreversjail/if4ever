@@ -5,7 +5,7 @@ import JavaScriptObfuscator from 'javascript-obfuscator';
 import { minify as terserMinify } from 'terser';
 import { defineConfig } from 'vite';
 
-const SITE_ORIGIN = 'https://if4ever.ywsz.work';
+const SITE_ORIGIN = 'https://if4ever.work';
 
 const SEO_ROUTES = [
   // NATAL (01 ~ 10)
@@ -448,6 +448,10 @@ function manualCleanUrlPlugin() {
       const search = qIdx >= 0 ? req.url.slice(qIdx) : '';
       if (pathname === '/manual' || pathname === '/manual/') {
         req.url = `/manual.html${search}`;
+      } else if (pathname === '/privacy' || pathname === '/privacy/') {
+        req.url = `/privacy.html${search}`;
+      } else if (pathname === '/terms' || pathname === '/terms/') {
+        req.url = `/terms.html${search}`;
       }
     }
     next();
@@ -563,12 +567,14 @@ function seoStaticPagesPlugin() {
       }
 
       // 2.5 Mirror public/manual.html into dist/manual/index.html as well so clean URL /manual#id serves 200 OK without redirect
-      const builtManualPath = path.join(outDir, 'manual.html');
-      if (fs.existsSync(builtManualPath)) {
-        const manualHtml = fs.readFileSync(builtManualPath, 'utf8');
-        const manualDir = path.join(outDir, 'manual');
-        fs.mkdirSync(manualDir, { recursive: true });
-        fs.writeFileSync(path.join(manualDir, 'index.html'), manualHtml, 'utf8');
+      for (const staticPage of ['manual', 'privacy', 'terms']) {
+        const builtStaticPath = path.join(outDir, `${staticPage}.html`);
+        if (fs.existsSync(builtStaticPath)) {
+          const staticHtml = fs.readFileSync(builtStaticPath, 'utf8');
+          const staticDir = path.join(outDir, staticPage);
+          fs.mkdirSync(staticDir, { recursive: true });
+          fs.writeFileSync(path.join(staticDir, 'index.html'), staticHtml, 'utf8');
+        }
       }
 
       // 3. Generate dedicated static HTML for each of the 26 clean URLs (/saju, /tarot, /liuyao, ...)
@@ -631,10 +637,46 @@ function seoStaticPagesPlugin() {
         fs.writeFileSync(path.join(routeDir, 'index.html'), routeHtml, 'utf8');
       }
 
+      // 3.5 Generate static clean entry pages for /notice and /community
+      const boardRoutes = [
+        {
+          slug: 'notice',
+          title: '공지사항 (Announcements) | IF4EVER',
+          desc: 'IF4EVER 공식 업데이트, 신규 기능 안내 및 서비스 운영 공지사항 게시판.',
+        },
+        {
+          slug: 'community',
+          title: '익명 커뮤니티 (Community) | IF4EVER',
+          desc: '동서양 명리·점성·오라클 리딩 경험과 질문을 자유롭게 나누는 IF4EVER 익명 커뮤니티.',
+        },
+      ];
+      for (const bRoute of boardRoutes) {
+        const canonicalUrl = `${SITE_ORIGIN}/${bRoute.slug}`;
+        const bHtml = replaceHeadSeo(baseHtml, {
+          title: bRoute.title,
+          description: bRoute.desc,
+          canonicalUrl,
+          jsonLdObj: {
+            '@context': 'https://schema.org',
+            '@type': 'CollectionPage',
+            name: bRoute.title,
+            url: canonicalUrl,
+            description: bRoute.desc,
+          },
+        });
+        const bDir = path.join(outDir, bRoute.slug);
+        fs.mkdirSync(bDir, { recursive: true });
+        fs.writeFileSync(path.join(bDir, 'index.html'), bHtml, 'utf8');
+      }
+
       // 4. Generate sitemap.xml with clean URLs (no /#/ and no redirecting .html)
       const sitemapUrls = [
         `  <url>\n    <loc>${SITE_ORIGIN}/</loc>\n    <lastmod>${todayIso}</lastmod>\n    <changefreq>weekly</changefreq>\n    <priority>1.0</priority>\n  </url>`,
         `  <url>\n    <loc>${SITE_ORIGIN}/manual</loc>\n    <lastmod>${todayIso}</lastmod>\n    <changefreq>weekly</changefreq>\n    <priority>0.9</priority>\n  </url>`,
+        `  <url>\n    <loc>${SITE_ORIGIN}/notice</loc>\n    <lastmod>${todayIso}</lastmod>\n    <changefreq>daily</changefreq>\n    <priority>0.7</priority>\n  </url>`,
+        `  <url>\n    <loc>${SITE_ORIGIN}/community</loc>\n    <lastmod>${todayIso}</lastmod>\n    <changefreq>daily</changefreq>\n    <priority>0.7</priority>\n  </url>`,
+        `  <url>\n    <loc>${SITE_ORIGIN}/privacy</loc>\n    <lastmod>${todayIso}</lastmod>\n    <changefreq>monthly</changefreq>\n    <priority>0.4</priority>\n  </url>`,
+        `  <url>\n    <loc>${SITE_ORIGIN}/terms</loc>\n    <lastmod>${todayIso}</lastmod>\n    <changefreq>monthly</changefreq>\n    <priority>0.4</priority>\n  </url>`,
         ...SEO_ROUTES.map(
           (route) =>
             `  <url>\n    <loc>${SITE_ORIGIN}/${route.id}</loc>\n    <lastmod>${todayIso}</lastmod>\n    <changefreq>weekly</changefreq>\n    <priority>0.8</priority>\n  </url>`
@@ -660,7 +702,7 @@ function offlineServiceWorkerPlugin() {
       // On Cloudflare Workers Assets (html_handling: "drop-trailing-slash"), '.html' URLs return 307 redirects,
       // and serving a cached Response with `redirected === true` to a navigation request (`redirect: "manual"`)
       // causes Chromium to abort with ERR_FAILED.
-      const assetUrls = ['/', '/manual'];
+      const assetUrls = ['/', '/manual', '/privacy', '/terms'];
       if (fs.existsSync(path.join(outDir, 'favicon.svg'))) {
         assetUrls.push('/favicon.svg');
       }
@@ -690,10 +732,10 @@ function offlineServiceWorkerPlugin() {
         `const CACHE_NAME=${JSON.stringify(cacheTag)};`,
         `const PRECACHE=${JSON.stringify(assetUrls)};`,
         `function cleanResponse(r){if(!r||!r.redirected)return Promise.resolve(r);return r.blob().then(b=>new Response(b,{status:r.status,statusText:r.statusText,headers:r.headers}));}`,
-        `function normDoc(p){if(p==="/index.html")return"/";if(p==="/manual.html"||p==="/manual/")return"/manual";if(p.length>1&&p.endsWith("/"))return p.slice(0,-1);return p;}`,
+        `function normDoc(p){if(p==="/index.html")return"/";if(p==="/manual.html"||p==="/manual/")return"/manual";if(p==="/privacy.html"||p==="/privacy/")return"/privacy";if(p==="/terms.html"||p==="/terms/")return"/terms";if(p.length>1&&p.endsWith("/"))return p.slice(0,-1);return p;}`,
         `self.addEventListener("install",e=>{self.skipWaiting();e.waitUntil(caches.open(CACHE_NAME).then(c=>Promise.all(PRECACHE.map(u=>fetch(u,{credentials:"same-origin"}).then(r=>r&&r.ok?cleanResponse(r).then(cl=>c.put(u,cl)):undefined).catch(()=>{})))))});`,
         `self.addEventListener("activate",e=>{e.waitUntil(caches.keys().then(ks=>Promise.all(ks.filter(k=>k!==CACHE_NAME).map(k=>caches.delete(k)))).then(()=>self.clients.claim()))});`,
-        `self.addEventListener("fetch",e=>{if(e.request.method!=="GET")return;const u=new URL(e.request.url);if(u.origin!==self.location.origin)return;if(e.request.mode==="navigate"){e.respondWith((async()=>{const c=await caches.open(CACHE_NAME);const np=normDoc(u.pathname);try{const r=await fetch(e.request);if(r&&r.type==="opaqueredirect")return r;if(r&&r.ok){const cl=await cleanResponse(r);c.put(np,cl.clone());return cl;}return r;}catch(err){const hit=(await c.match(np,{ignoreVary:true}))||(np==="/manual"?null:await c.match("/",{ignoreVary:true}));if(hit)return cleanResponse(hit);return Response.error();}})());return;}e.respondWith(caches.open(CACHE_NAME).then(async c=>{const hit=(await c.match(u.pathname,{ignoreVary:true}))||(await c.match(e.request,{ignoreVary:true}));if(hit)return cleanResponse(hit);const r=await fetch(e.request);if(r&&r.ok){const cl=await cleanResponse(r);c.put(u.pathname,cl.clone());return cl;}return r;}))});`,
+        `self.addEventListener("fetch",e=>{if(e.request.method!=="GET")return;const u=new URL(e.request.url);if(u.origin!==self.location.origin||u.pathname.startsWith("/api/"))return;if(e.request.mode==="navigate"){e.respondWith((async()=>{const c=await caches.open(CACHE_NAME);const np=normDoc(u.pathname);try{const r=await fetch(e.request);if(r&&r.type==="opaqueredirect")return r;if(r&&r.ok){const cl=await cleanResponse(r);c.put(np,cl.clone());return cl;}return r;}catch(err){const hit=(await c.match(np,{ignoreVary:true}))||(np==="/manual"?null:await c.match("/",{ignoreVary:true}));if(hit)return cleanResponse(hit);return Response.error();}})());return;}e.respondWith(caches.open(CACHE_NAME).then(async c=>{const hit=(await c.match(u.pathname,{ignoreVary:true}))||(await c.match(e.request,{ignoreVary:true}));if(hit)return cleanResponse(hit);const r=await fetch(e.request);if(r&&r.ok){const cl=await cleanResponse(r);c.put(u.pathname,cl.clone());return cl;}return r;}))});`,
         '',
       ].join('\n');
       fs.writeFileSync(path.join(outDir, 'sw.js'), swSource, 'utf8');
@@ -706,6 +748,14 @@ export default defineConfig(({ mode }) => {
 
   return {
     appType: 'spa',
+    server: {
+      proxy: {
+        '/api': {
+          target: 'http://127.0.0.1:8787',
+          changeOrigin: false,
+        },
+      },
+    },
     plugins: [
       manualCleanUrlPlugin(),
       ...(!disableObfuscation

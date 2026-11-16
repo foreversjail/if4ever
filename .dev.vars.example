@@ -1,0 +1,10 @@
+# Cloudflare Workers 로컬 개발 환경변수 예시 (.dev.vars 로 복사하여 사용)
+# 프로덕션 배포 시에는 `npx wrangler secret put <KEY>` 로 등록하세요.
+
+GOOGLE_CLIENT_ID="your-google-oauth-client-id.apps.googleusercontent.com"
+GOOGLE_CLIENT_SECRET="your-google-oauth-client-secret"
+SESSION_SECRET="replace-with-random-64-char-secret-string"
+ADMIN_EMAILS="admin@example.com"
+
+# 선택 사항 (미지정 시 요청 도메인 기준 자동 생성: https://if4ever.work/api/auth/google/callback)
+# GOOGLE_REDIRECT_URI="https://if4ever.work/api/auth/google/callback"

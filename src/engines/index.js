@@ -528,7 +528,7 @@ export function buildEngineContext(engine, appState) {
 /**
  * Executes any of the 26 engines and returns a unified `{ rawText, visualPayload, seed }` object.
  */
-export async function computeEngineResult(engineOrId, appState) {
+export async function computeEngineResult(engineOrId, appState, options = {}) {
   const engine = typeof engineOrId === 'string' ? getEngineById(engineOrId) : engineOrId;
   const lang = appState?.lang || 'ko';
   if (!engine) {
@@ -550,6 +550,7 @@ export async function computeEngineResult(engineOrId, appState) {
       ritualTimestamp: appState.horary,
       question: appState.prompt.question,
       config: getEngineOptions(engine.id, engine.defaultOptions),
+      forceRevealAll: Boolean(options.forceRevealAll),
     };
     const meta = {
       serial: engine.no,
@@ -596,6 +597,6 @@ export async function computeEngineResult(engineOrId, appState) {
  * Executes a single engine lazily on demand and returns its lossless raw text string.
  */
 export async function computeEngineOutput(engineOrId, appState) {
-  const res = await computeEngineResult(engineOrId, appState);
+  const res = await computeEngineResult(engineOrId, appState, { forceRevealAll: true });
   return res.rawText;
 }

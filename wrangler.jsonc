@@ -1,17 +1,35 @@
 {
-  "$schema": "./node_modules/wrangler/config-schema.json",
-  "name": "if4ever",
-  "compatibility_date": "2026-10-01",
-  "assets": {
-    "directory": "./dist",
-    "html_handling": "drop-trailing-slash",
-    "not_found_handling": "single-page-application"
-  },
-  "observability": {
-    "logs": {
-      "enabled": true,
-      "invocation_logs": true,
-      "persist": true
-    }
-  }
+	"$schema": "./node_modules/wrangler/config-schema.json",
+	"name": "if4ever",
+	"main": "./worker/index.js",
+	"compatibility_date": "2026-10-01",
+	"assets": {
+		"directory": "./dist",
+		"binding": "ASSETS",
+		"html_handling": "drop-trailing-slash",
+		"not_found_handling": "single-page-application",
+		"run_worker_first": true
+	},
+	"d1_databases": [
+		{
+			"binding": "DB",
+			"database_name": "if4ever-board",
+			"database_id": "f41fcbec-92ec-42b2-b29d-7056042ea100",
+			"migrations_dir": "./migrations"
+		},
+		{
+			"binding": "if4ever_board",
+			"database_name": "if4ever-board",
+			"database_id": "f41fcbec-92ec-42b2-b29d-7056042ea100",
+			"migrations_dir": "./migrations",
+			"remote": true
+		}
+	],
+	"observability": {
+		"logs": {
+			"enabled": true,
+			"invocation_logs": true,
+			"persist": true
+		}
+	}
 }

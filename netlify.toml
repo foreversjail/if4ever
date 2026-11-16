@@ -17,6 +17,12 @@
     X-Robots-Tag = "noindex, noarchive, nosnippet"
 
 [[redirects]]
+  from = "https://if4ever.ywsz.work/*"
+  to = "https://if4ever.work/:splat"
+  status = 301
+  force = true
+
+[[redirects]]
   from = "/*"
   to = "/index.html"
   status = 200

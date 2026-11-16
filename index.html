@@ -15,7 +15,12 @@
       name="keywords"
       content="IF4EVER, 사주팔자, 자미두수, 기문둔갑, 대육임, 태을신수, 하락이수, 숙요점성술, 구성기학, 서양점성술, 호라리, 인도점성술, 주역 대연설시, 육효 문왕괘, 매화역수, 웨이트 타로, 엘더 푸타크 룬, 점성술 주사위, 레노먼드, 중세 지오맨시, 킵퍼 카드, 플레잉 카드, 아스트라갈로만시"
     />
-    <link rel="canonical" href="https://if4ever.ywsz.work/" />
+    <script>
+      if (location.hostname === 'if4ever.ywsz.work' || location.hostname === 'www.if4ever.ywsz.work' || location.hostname === 'www.if4ever.work') {
+        location.replace('https://if4ever.work' + location.pathname + location.search + location.hash);
+      }
+    </script>
+    <link rel="canonical" href="https://if4ever.work/" />
     <meta property="og:type" content="website" />
     <meta property="og:site_name" content="IF4EVER" />
     <meta property="og:locale" content="ko_KR" />
@@ -27,7 +32,7 @@
       property="og:description"
       content="사주팔자, 자미두수, 기문둔갑, 대육임, 서양·베딕 점성술부터 주역 대연설시, 육효 문왕괘 3D 동전 투척, 웨이트 타로, 레노먼드, 지오맨시까지 26대 정통 역학·오라클 원시 데이터를 무손실 연산하는 IF4EVER 통합 엔진."
     />
-    <meta property="og:url" content="https://if4ever.ywsz.work/" />
+    <meta property="og:url" content="https://if4ever.work/" />
     <meta name="twitter:card" content="summary" />
     <meta
       name="twitter:title"
@@ -42,7 +47,7 @@
         "@context": "https://schema.org",
         "@type": "WebSite",
         "name": "IF4EVER",
-        "url": "https://if4ever.ywsz.work/",
+        "url": "https://if4ever.work/",
         "inLanguage": "ko-KR",
         "description": "동서양 명리·점성·오라클 무손실 원시 데이터 아카이브 및 3D 리추얼 물리 연산 엔진"
       }
@@ -58,14 +63,6 @@
           <span class="brand-sub">DIVINATION &amp; ORACLE ENGINE v3.0</span>
         </a>
         <nav class="gnb-nav" aria-label="사이트 주요 메뉴">
-          <a
-            href="/manual"
-            id="btn-manual-top"
-            class="btn-mono gnb-btn"
-            title="IF4EVER 전체 사용법 및 26대 점술 체계 판독 매뉴얼 보기"
-          >
-            📖 매뉴얼
-          </a>
           <a
             href="/notice"
             id="btn-notice-top"
@@ -83,6 +80,14 @@
             title="IF4EVER 익명 커뮤니티 게시판"
           >
             💬 커뮤니티
+          </a>
+          <a
+                  href="/manual"
+                  id="btn-manual-top"
+                  class="btn-mono gnb-btn"
+                  title="IF4EVER 전체 사용법 및 26대 점술 체계 판독 매뉴얼 보기"
+          >
+            📖 매뉴얼
           </a>
           <span class="gnb-divider" aria-hidden="true"></span>
           <button
@@ -1148,8 +1153,9 @@
               <span id="board-title" class="workspace-name">공지사항</span>
               <span id="board-sub" class="workspace-sub">IF4EVER OFFICIAL ARCHIVE</span>
             </div>
+            <div id="board-header-actions" class="workspace-badges board-header-actions"></div>
           </div>
-          <div id="board-body-mount" class="board-placeholder-body"></div>
+          <div id="board-body-mount" class="board-body-mount"></div>
         </section>
       </main>
 
@@ -1158,7 +1164,13 @@
           <strong>모든 천문·역학·오라클 연산 및 프로필 데이터는 외부 서버 전송 없이 브라우저 내부에서만 처리됩니다.</strong>
           <small id="footer-data-attribution"> · City &amp; Timezone Data: GeoNames (CC-BY 4.0) · Ephemeris: astronomy-engine (MIT)</small>
         </span>
-        <span>IF4EVER // 26 CANONICAL SYSTEMS ARCHIVE</span>
+        <span class="footer-right-links">
+          <a href="/privacy" id="footer-link-privacy" class="footer-legal-link">개인정보처리방침</a>
+          <span aria-hidden="true">·</span>
+          <a href="/terms" id="footer-link-terms" class="footer-legal-link">이용약관</a>
+          <span aria-hidden="true">|</span>
+          <span>IF4EVER</span>
+        </span>
       </footer>
     </div>
 

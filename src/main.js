@@ -68,6 +68,13 @@ import {
   getEngineById,
 } from './engines/index.js';
 import {
+  clampFreeCardCount,
+  getTarotFreeRevealedIndices,
+  normalizeFreeLabels,
+  setAllTarotFreeCardsRevealed,
+  setTarotFreeCardRevealed,
+} from './engines/tarot.js';
+import {
   castTokens,
   reset3DCamera,
   rollAstragaloi,
@@ -81,6 +88,11 @@ import {
   renderCardStage,
   renderGeomancyShieldSVG,
 } from './visual/svgForge.js';
+import {
+  resetBoardEditorMode,
+  setBoardToastHandler,
+  syncBoardRouteView,
+} from './board/boardView.js';
 
 let toastTimer = null;
 function showToast(message) {
@@ -504,6 +516,18 @@ function syncStaticI18nDOM(state) {
       ? ' · City & Timezone Data: GeoNames (CC-BY 4.0) · Ephemeris: astronomy-engine (MIT)'
       : ' · 도시·타임존 데이터 출처: GeoNames (CC-BY 4.0) · 천문 엔진: astronomy-engine (MIT)';
   }
+
+  const footerPrivacy = document.getElementById('footer-link-privacy');
+  if (footerPrivacy) {
+    footerPrivacy.textContent = isEn ? 'Privacy Policy' : '개인정보처리방침';
+    footerPrivacy.href = `/privacy?lang=${lang}`;
+  }
+
+  const footerTerms = document.getElementById('footer-link-terms');
+  if (footerTerms) {
+    footerTerms.textContent = isEn ? 'Terms of Service' : '이용약관';
+    footerTerms.href = `/terms?lang=${lang}`;
+  }
 }
 
 /**
@@ -521,11 +545,15 @@ function bindGlobalHeaderEvents() {
       if (!isPlainLeftClick(e)) return;
       e.preventDefault();
       const target = link.getAttribute('data-gnb-route');
-      if (target) navigate(target);
+      if (target) {
+        resetBoardEditorMode();
+        navigate(target);
+      }
     });
   });
 
   document.getElementById('btn-board-back-dir')?.addEventListener('click', () => {
+    resetBoardEditorMode();
     navigate('/');
   });
 
@@ -934,7 +962,10 @@ function syncGlobalHeaderDOM(state) {
   const activeEngine = activeRoute.type === 'engine' ? getEngineById(activeRoute.engineId) : null;
 
   document.querySelectorAll('[data-gnb-route]').forEach((btn) => {
-    btn.classList.toggle('is-active', btn.getAttribute('data-gnb-route') === activeRoute.path);
+    btn.classList.toggle(
+      'is-active',
+      btn.getAttribute('data-gnb-route') === (activeRoute.basePath || activeRoute.path)
+    );
   });
 
   const frame = document.getElementById('global-frame');
@@ -1602,7 +1633,39 @@ function renderVisualStage(engine, visualPayload, state, { forceReplay = false }
         : `${engine.nameKo} — 카드를 클릭하면 확대 도상 및 상세 해설이 열립니다`;
     }
     if (!state.visualStageCollapsed) {
-      renderCardStage(svgMount, { ...visualPayload, lang: state.lang });
+      const freeSpreadHandlers = visualPayload.freeSpread?.enabled
+        ? {
+            onToggleCard: (idx, revealed) => {
+              const curr = getState();
+              const opts = getEngineOptions('tarot', engine.defaultOptions);
+              const cnt = clampFreeCardCount(opts.freeCardCount ?? 3);
+              setTarotFreeCardRevealed(curr.seed, cnt, idx, revealed);
+              updateEngineOptions('tarot', {}, 'tarot-free-flip');
+            },
+            onRevealAll: () => {
+              const curr = getState();
+              const opts = getEngineOptions('tarot', engine.defaultOptions);
+              const cnt = clampFreeCardCount(opts.freeCardCount ?? 3);
+              setAllTarotFreeCardsRevealed(curr.seed, cnt, true);
+              updateEngineOptions('tarot', {}, 'tarot-free-flip');
+            },
+            onCoverAll: () => {
+              const curr = getState();
+              const opts = getEngineOptions('tarot', engine.defaultOptions);
+              const cnt = clampFreeCardCount(opts.freeCardCount ?? 3);
+              setAllTarotFreeCardsRevealed(curr.seed, cnt, false);
+              updateEngineOptions('tarot', {}, 'tarot-free-flip');
+            },
+            onLabelChange: (idx, value) => {
+              const opts = getEngineOptions('tarot', engine.defaultOptions);
+              const nextLabels = normalizeFreeLabels(opts.freeLabels);
+              nextLabels[idx] = value;
+              updateEngineOptions('tarot', { freeLabels: nextLabels }, 'tarot-free-label');
+            },
+          }
+        : null;
+
+      renderCardStage(svgMount, { ...visualPayload, lang: state.lang, freeSpreadHandlers });
     }
   } else if (visualPayload.type === 'geomancy') {
     if (stageIndexEl) stageIndexEl.textContent = 'STAGE // GEOMANTIC SHIELD & 12-HOUSE CHART';
@@ -1668,6 +1731,14 @@ function bindWorkspaceEvents() {
     const engine = getEngineById(getCurrentRoute().engineId);
     if (!engine) return;
     const curr = getState();
+    if (engine.id === 'tarot') {
+      const opts = getEngineOptions('tarot', engine.defaultOptions);
+      const cnt = clampFreeCardCount(opts.freeCardCount ?? 3);
+      if (opts.spreadId === 'free-spread' && getTarotFreeRevealedIndices(curr.seed, cnt).length < cnt) {
+        setAllTarotFreeCardsRevealed(curr.seed, cnt, true);
+        updateEngineOptions('tarot', {}, 'tarot-free-flip');
+      }
+    }
     const latestRaw = await computeEngineOutput(engine, curr);
     const payload = buildPromptPayload({
       chartBlocks: [latestRaw],
@@ -1685,6 +1756,14 @@ function bindWorkspaceEvents() {
     const engine = getEngineById(getCurrentRoute().engineId);
     if (!engine) return;
     const curr = getState();
+    if (engine.id === 'tarot') {
+      const opts = getEngineOptions('tarot', engine.defaultOptions);
+      const cnt = clampFreeCardCount(opts.freeCardCount ?? 3);
+      if (opts.spreadId === 'free-spread' && getTarotFreeRevealedIndices(curr.seed, cnt).length < cnt) {
+        setAllTarotFreeCardsRevealed(curr.seed, cnt, true);
+        updateEngineOptions('tarot', {}, 'tarot-free-flip');
+      }
+    }
     const latestRaw = await computeEngineOutput(engine, curr);
     const payload = buildPromptPayload({
       chartBlocks: [latestRaw],
@@ -1729,7 +1808,7 @@ let workspaceComputeSeq = 0;
 async function syncWorkspaceView(
   engineId,
   state,
-  { forceSlotRebuild = false, forceReplay = false } = {}
+  { forceSlotRebuild = false, forceReplay = false, skipStageRender = false } = {}
 ) {
   const dirSection = document.getElementById('view-directory');
   const wsSection = document.getElementById('view-workspace');
@@ -1869,9 +1948,11 @@ async function syncWorkspaceView(
     if (seq !== workspaceComputeSeq) return;
     latestVisualPayload = result.visualPayload;
     if (codeEl) codeEl.textContent = result.rawText;
-    renderVisualStage(engine, result.visualPayload, state, {
-      forceReplay: forceReplay || isEngineSwitch,
-    });
+    if (!skipStageRender || isEngineSwitch) {
+      renderVisualStage(engine, result.visualPayload, state, {
+        forceReplay: forceReplay || isEngineSwitch,
+      });
+    }
   } catch (err) {
     if (seq !== workspaceComputeSeq) return;
     if (codeEl) {
@@ -1882,55 +1963,12 @@ async function syncWorkspaceView(
   }
 }
 
-function syncBoardView(route, state) {
-  const dirSection = document.getElementById('view-directory');
-  const wsSection = document.getElementById('view-workspace');
-  const boardSection = document.getElementById('view-board');
-  if (dirSection) dirSection.hidden = true;
-  if (wsSection) wsSection.hidden = true;
-  if (!boardSection) return;
-  boardSection.hidden = false;
-  closeCardZoomModal();
-
-  const isEn = state.lang === 'en';
-  const isNotice = route.type === 'notice';
-  const serialEl = document.getElementById('board-serial');
-  const titleEl = document.getElementById('board-title');
-  const subEl = document.getElementById('board-sub');
-  const bodyEl = document.getElementById('board-body-mount');
-
-  if (serialEl) serialEl.textContent = isNotice ? 'NOTICE //' : 'COMMUNITY //';
-  if (titleEl) {
-    titleEl.textContent = isNotice
-      ? isEn
-        ? 'Announcements & Release Notes'
-        : '공지사항'
-      : isEn
-      ? 'Anonymous Community Board'
-      : '익명 커뮤니티';
-  }
-  if (subEl) {
-    subEl.textContent = isNotice
-      ? 'IF4EVER v3.0 OFFICIAL UPDATES'
-      : isEn
-      ? 'ANONYMOUS DIVINATION & ORACLE FORUM'
-      : '역학 · 점성술 · 오라클 자유 익명 게시판';
-  }
-  if (bodyEl) {
-    bodyEl.textContent = isNotice
-      ? isEn
-        ? 'Notice board module will be connected in Step 2 of the v3.0 update.'
-        : 'v3.0 업데이트 2단계에서 공지사항 게시판 기능이 연결됩니다.'
-      : isEn
-      ? 'Anonymous community board module will be connected in Step 2 of the v3.0 update.'
-      : 'v3.0 업데이트 2단계에서 익명 커뮤니티 게시판 기능이 연결됩니다.';
-  }
-}
-
 /**
  * Main Route + State Orchestrator
  */
 function bootstrap() {
+  setBoardToastHandler(showToast);
+
   if (import.meta.env.PROD) {
     installProductionInspectionGuard();
     if (typeof navigator !== 'undefined' && 'serviceWorker' in navigator) {
@@ -1972,7 +2010,8 @@ function bootstrap() {
     if (route.type === 'notice' || route.type === 'community') {
       mountedWorkspaceEngineId = null;
       latestVisualPayload = null;
-      syncBoardView(route, state);
+      closeCardZoomModal();
+      syncBoardRouteView(route, state);
       return;
     }
 
@@ -1989,7 +2028,8 @@ function bootstrap() {
         meta.reason === 'lang' ||
         meta.reason === 'gender' ||
         meta.reason === 'profileLoaded' ||
-        (meta.engineId && meta.engineId === route.engineId);
+        (route.engineId === 'tarot' && (meta.reason === 'seedRoll' || meta.reason === 'seedEdit')) ||
+        (meta.engineId && meta.engineId === route.engineId && meta.reason !== 'tarot-free-label');
 
       const shouldReplay3D =
         meta.reason === 'seedRoll' ||
@@ -1999,6 +2039,7 @@ function bootstrap() {
       syncWorkspaceView(route.engineId, state, {
         forceSlotRebuild: Boolean(shouldRebuildSlot),
         forceReplay: Boolean(shouldReplay3D),
+        skipStageRender: meta.reason === 'tarot-free-label',
       });
     }
   };

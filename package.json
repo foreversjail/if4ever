@@ -1,13 +1,17 @@
 {
   "name": "if4ever",
   "private": true,
-  "version": "1.0.0",
+  "version": "3.0.0",
   "type": "module",
   "scripts": {
     "dev": "vite",
     "build": "vite build",
     "build:test": "vite build --mode test",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "db:migrate:local": "npx wrangler d1 migrations apply if4ever-board --local",
+    "db:migrate:remote": "npx wrangler d1 migrations apply if4ever-board --remote",
+    "dev:worker": "npm run build:test && npx wrangler dev",
+    "deploy": "npm run build && npx wrangler deploy"
   },
   "devDependencies": {
     "javascript-obfuscator": "^5.9.0",

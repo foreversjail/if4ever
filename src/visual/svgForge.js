@@ -57,6 +57,56 @@ function bindZoomModalEventsOnce() {
   });
 }
 
+export function buildTarotCardBackSVG(seedIndex = 1) {
+  const patId = `rws-back-lattice-${Number(seedIndex) || 1}`;
+  return `
+    <svg viewBox="0 0 180 300" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Tarot Card Back">
+      <defs>
+        <pattern id="${patId}" width="18" height="18" patternUnits="userSpaceOnUse">
+          <path d="M0 9 L9 0 L18 9 L9 18 Z" fill="none" stroke="currentColor" stroke-width="0.65" opacity="0.28" />
+          <circle cx="9" cy="9" r="1.1" fill="currentColor" opacity="0.32" />
+        </pattern>
+      </defs>
+      <rect x="0" y="0" width="180" height="300" fill="var(--surface)" />
+      <rect x="7" y="7" width="166" height="286" fill="none" stroke="currentColor" stroke-width="1.6" />
+      <rect x="12" y="12" width="156" height="276" fill="url(#${patId})" stroke="currentColor" stroke-width="0.9" />
+      <rect x="20" y="20" width="140" height="260" fill="none" stroke="currentColor" stroke-width="0.9" stroke-dasharray="3 2" opacity="0.7" />
+
+      <!-- Corner Symmetrical Rosettes -->
+      <g fill="var(--surface)" stroke="currentColor" stroke-width="1.1">
+        <rect x="16" y="16" width="16" height="16" />
+        <rect x="148" y="16" width="16" height="16" />
+        <rect x="16" y="268" width="16" height="16" />
+        <rect x="148" y="268" width="16" height="16" />
+      </g>
+      <g fill="currentColor" font-family="JetBrains Mono, monospace" font-size="8.5" text-anchor="middle">
+        <text x="24" y="27">✦</text>
+        <text x="156" y="27">✦</text>
+        <text x="24" y="279">✦</text>
+        <text x="156" y="279">✦</text>
+      </g>
+
+      <!-- Central Reversible ROTA / Rose-Cross Medallion -->
+      <g transform="translate(90, 150)">
+        <circle cx="0" cy="0" r="46" fill="var(--surface)" stroke="currentColor" stroke-width="1.5" />
+        <circle cx="0" cy="0" r="40" fill="none" stroke="currentColor" stroke-width="0.8" />
+        <polygon points="0,-36 10,-10 36,0 10,10 0,36 -10,10 -36,0 -10,-10" fill="none" stroke="currentColor" stroke-width="1.2" />
+        <polygon points="-25,-25 0,-11 25,-25 11,0 25,25 0,11 -25,25 -11,0" fill="none" stroke="currentColor" stroke-width="0.85" opacity="0.75" />
+        <line x1="-46" y1="0" x2="46" y2="0" stroke="currentColor" stroke-width="0.9" opacity="0.55" />
+        <line x1="0" y1="-46" x2="0" y2="46" stroke="currentColor" stroke-width="0.9" opacity="0.55" />
+        <circle cx="0" cy="0" r="14" fill="var(--surface)" stroke="currentColor" stroke-width="1.2" />
+        <circle cx="0" cy="0" r="4.5" fill="currentColor" />
+      </g>
+
+      <!-- Reversible Top & Bottom Diamonds -->
+      <g fill="var(--surface)" stroke="currentColor" stroke-width="1.1">
+        <polygon points="90,46 98,56 90,66 82,56" />
+        <polygon points="90,234 98,244 90,254 82,244" />
+      </g>
+    </svg>
+  `;
+}
+
 function buildCardSvgByDeck(card, deckType = 'tarot') {
   if (deckType === 'lenormand') {
     return buildLenormandCardSVG(card.cardNumber || card.num || 1, card);
@@ -69,6 +119,13 @@ function buildCardSvgByDeck(card, deckType = 'tarot') {
 
 function populateArtElement(artEl, card, { deckType = 'tarot', supportsRws = false }) {
   artEl.innerHTML = '';
+  if (card.isFaceDown) {
+    artEl.classList.remove('is-reversed');
+    artEl.classList.add('is-face-down');
+    artEl.innerHTML = buildTarotCardBackSVG(card.positionIndex || 1);
+    return;
+  }
+  artEl.classList.remove('is-face-down');
   artEl.classList.toggle('is-reversed', Boolean(card.isReversed));
 
   const rwsFile = card.rwsFile || (card.code ? `${String(card.code).toLowerCase()}.jpg` : '');
@@ -105,6 +162,9 @@ function renderZoomModalContent() {
   populateArtElement(artBox, card, { deckType, supportsRws });
 
   const infoRows = [];
+  if (card.positionRole) {
+    infoRows.push([isEn ? 'Spread Position' : '배열 자리 의미', card.positionRole]);
+  }
   if (card.code) infoRows.push([isEn ? 'Card Code' : '카드 코드', String(card.code).toUpperCase()]);
   if (supportsRws || deckType === 'tarot') {
     infoRows.push([
@@ -278,6 +338,8 @@ export function renderCardStage(
     layout = 'auto',
     significatorNumber = null,
     lang = 'ko',
+    freeSpread = null,
+    freeSpreadHandlers = null,
   } = {}
 ) {
   if (!container) return;
@@ -364,6 +426,37 @@ export function renderCardStage(
         <span class="field-tag">※ 카드 상단 핀(◎) 클릭 시 기준점 변경 · 카드 클릭 시 확대</span>
       `;
       stageBar.appendChild(overlayControls);
+    } else if (freeSpread?.enabled) {
+      const freeToolbar = document.createElement('div');
+      freeToolbar.className = 'free-spread-stage-bar';
+
+      const hint = document.createElement('span');
+      hint.className = 'field-tag';
+      hint.textContent = isEn
+        ? `※ Free Spread (${freeSpread.revealedCount}/${freeSpread.cardCount} revealed) — Type position roles below each card & click any card back to flip.`
+        : `※ 자유 스프레드 (${freeSpread.revealedCount}/${freeSpread.cardCount}장 오픈됨) — 카드 아래에 자리 의미를 입력하고 카드 뒷면을 클릭해 뒤집으세요.`;
+      freeToolbar.appendChild(hint);
+
+      const btnGroup = document.createElement('div');
+      btnGroup.className = 'free-spread-stage-actions';
+
+      const revealBtn = document.createElement('button');
+      revealBtn.type = 'button';
+      revealBtn.className = 'btn-square btn-compact';
+      revealBtn.disabled = Boolean(freeSpread.allRevealed);
+      revealBtn.textContent = isEn ? '🃏 Reveal All Cards' : '🃏 전체 카드 오픈';
+      revealBtn.addEventListener('click', () => freeSpreadHandlers?.onRevealAll?.());
+
+      const coverBtn = document.createElement('button');
+      coverBtn.type = 'button';
+      coverBtn.className = 'btn-square btn-compact';
+      coverBtn.disabled = (freeSpread.revealedCount || 0) === 0;
+      coverBtn.textContent = isEn ? '🂠 Cover All Backs' : '🂠 전체 뒷면으로 덮기';
+      coverBtn.addEventListener('click', () => freeSpreadHandlers?.onCoverAll?.());
+
+      btnGroup.append(revealBtn, coverBtn);
+      freeToolbar.appendChild(btnGroup);
+      stageBar.appendChild(freeToolbar);
     } else {
       const hint = document.createElement('span');
       hint.className = 'field-tag';
@@ -387,8 +480,10 @@ export function renderCardStage(
   const cardEls = [];
 
   cards.forEach((card, idx) => {
+    const liveCard = { ...card };
+    const isFreeMode = Boolean(freeSpread?.enabled);
     const frame = document.createElement('div');
-    frame.className = `oracle-card-frame${isTableau ? ' is-compact' : ''}`;
+    frame.className = `oracle-card-frame${isTableau ? ' is-compact' : ''}${liveCard.isFaceDown ? ' is-face-down' : ''}`;
     if (isTableau && resolvedLayout === '8x4+4' && idx >= 32) {
       frame.style.gridColumn = String(3 + (idx - 32));
       frame.style.gridRow = '5';
@@ -398,49 +493,68 @@ export function renderCardStage(
     posHeader.className = 'oracle-card-pos';
 
     let rightTag = '';
-    if (deckType === 'kipper' && card.gaze) {
-      rightTag = formatKipperGazeBadge(card.gaze);
-    } else if (deckType === 'lenormand' && card.insert) {
-      rightTag = card.insert;
-    } else if (typeof card.isReversed === 'boolean' && (supportsRws || card.showOrientation !== false)) {
-      rightTag = card.isReversed ? 'REV ↓' : 'UP ↑';
+    if (liveCard.isFaceDown) {
+      rightTag = isEn ? '🂠 BACK' : '🂠 뒷면';
+    } else if (deckType === 'kipper' && liveCard.gaze) {
+      rightTag = formatKipperGazeBadge(liveCard.gaze);
+    } else if (deckType === 'lenormand' && liveCard.insert) {
+      rightTag = liveCard.insert;
+    } else if (typeof liveCard.isReversed === 'boolean' && (supportsRws || liveCard.showOrientation !== false)) {
+      rightTag = liveCard.isReversed ? 'REV ↓' : 'UP ↑';
     }
 
     const houseBadge = isTableau ? `H${String(idx + 1).padStart(2, '0')}` : `#${idx + 1}`;
     posHeader.innerHTML = `
-      <span class="card-pos-text">${esc(card.positionLabel || houseBadge)}</span>
+      <span class="card-pos-text">${esc(liveCard.positionLabel || houseBadge)}</span>
       <span class="card-pos-actions">
         ${rightTag ? `<strong>${esc(rightTag)}</strong>` : ''}
+        ${isFreeMode && !liveCard.isFaceDown ? `<button type="button" class="tableau-pin-btn card-cover-btn" title="${isEn ? 'Cover back face-down' : '다시 뒷면으로 덮기'}">↺</button>` : ''}
         ${isTableau ? `<button type="button" class="tableau-pin-btn" title="${isEn ? 'Set as Knighting/Mirroring focal card' : '이 카드를 행마·미러링 기준점으로 지정'}">◎</button>` : ''}
       </span>
     `;
 
     const artBox = document.createElement('div');
     artBox.className = 'oracle-card-art';
-    populateArtElement(artBox, card, { deckType, supportsRws });
+    populateArtElement(artBox, liveCard, { deckType, supportsRws });
 
     const meta = document.createElement('div');
     meta.className = 'oracle-card-meta';
-    const primaryCardTitle = isEn
-      ? card.nameEn || card.subtitle || card.title || card.nameKo || `Card #${idx + 1}`
-      : card.title || card.nameKo || `Card #${idx + 1}`;
-    const secondaryCardTitle = isEn
-      ? card.nameKo || card.title || ''
-      : card.subtitle || card.nameEn || '';
-    meta.innerHTML = `
-      <strong>${esc(primaryCardTitle)}</strong>
-      <span>${esc(secondaryCardTitle)}</span>
-    `;
+    if (liveCard.isFaceDown) {
+      meta.innerHTML = `
+        <strong>${esc(isEn ? 'Face-Down Card' : '카드 뒷면 대기')}</strong>
+        <span>${esc(isEn ? 'Click card to flip open' : '클릭하여 앞면 공개')}</span>
+      `;
+    } else {
+      const primaryCardTitle = isEn
+        ? liveCard.nameEn || liveCard.subtitle || liveCard.title || liveCard.nameKo || `Card #${idx + 1}`
+        : liveCard.title || liveCard.nameKo || `Card #${idx + 1}`;
+      const secondaryCardTitle = isEn
+        ? liveCard.nameKo || liveCard.title || ''
+        : liveCard.subtitle || liveCard.nameEn || '';
+      meta.innerHTML = `
+        <strong>${esc(primaryCardTitle)}</strong>
+        <span>${esc(secondaryCardTitle)}</span>
+      `;
+    }
 
     frame.addEventListener('click', (e) => {
+      if (e.target.closest('.card-cover-btn')) {
+        e.stopPropagation();
+        freeSpreadHandlers?.onToggleCard?.(idx, false);
+        return;
+      }
       if (e.target.closest('.tableau-pin-btn')) {
         e.stopPropagation();
         overlayState.focalIndex = idx;
         drawTableauOverlay();
         return;
       }
+      if (liveCard.isFaceDown) {
+        freeSpreadHandlers?.onToggleCard?.(idx, true);
+        return;
+      }
       openCardZoomModal(
-        { ...card, houseNumber: isTableau ? idx + 1 : card.houseNumber },
+        { ...liveCard, houseNumber: isTableau ? idx + 1 : liveCard.houseNumber },
         { deckType, supportsRws, lang }
       );
     });
@@ -448,7 +562,58 @@ export function renderCardStage(
     frame.appendChild(posHeader);
     frame.appendChild(artBox);
     frame.appendChild(meta);
-    grid.appendChild(frame);
+
+    if (isFreeMode) {
+      const unit = document.createElement('div');
+      unit.className = 'oracle-card-unit';
+      unit.appendChild(frame);
+
+      const roleBox = document.createElement('div');
+      roleBox.className = 'card-free-role-box';
+
+      const roleExamplesKo = ['예: 전체 / 상대방 생각', '예: 보조1 / 내 생각', '예: 보조2 / 결론'];
+      const roleExamplesEn = ['e.g. Overall / Their Mind', 'e.g. Sub 1 / My Mind', 'e.g. Sub 2 / Outcome'];
+      const placeholderText = isEn
+        ? roleExamplesEn[idx] || `Position #${idx + 1} role`
+        : roleExamplesKo[idx] || `#${idx + 1} 자리 의미 입력`;
+
+      const roleLabelEl = document.createElement('label');
+      roleLabelEl.className = 'card-free-role-label';
+      roleLabelEl.setAttribute('for', `tarot-free-role-input-${idx}`);
+      roleLabelEl.textContent = isEn ? `POS #${idx + 1} ROLE` : `#${idx + 1} 어떤 자리인가요?`;
+
+      const roleInput = document.createElement('input');
+      roleInput.id = `tarot-free-role-input-${idx}`;
+      roleInput.type = 'text';
+      roleInput.className = 'input-mono card-free-role-input';
+      roleInput.maxLength = 40;
+      roleInput.autocomplete = 'off';
+      roleInput.placeholder = placeholderText;
+      roleInput.value = liveCard.customRoleInput || '';
+
+      const posTextSpan = posHeader.querySelector('.card-pos-text');
+      roleInput.addEventListener('input', (ev) => {
+        const rawVal = ev.target.value;
+        const trimmed = rawVal.trim();
+        liveCard.customRoleInput = rawVal;
+        liveCard.positionLabel = trimmed
+          ? `#${idx + 1} ${trimmed}`
+          : `#${idx + 1} ${isEn ? `Slot ${idx + 1}` : `자리 ${idx + 1}`}`;
+        liveCard.positionRole =
+          trimmed ||
+          (isEn
+            ? `Custom Position #${idx + 1} (Unlabeled)`
+            : `자유 포지션 #${idx + 1} (자리 미지정)`);
+        if (posTextSpan) posTextSpan.textContent = liveCard.positionLabel;
+        freeSpreadHandlers?.onLabelChange?.(idx, rawVal);
+      });
+
+      roleBox.append(roleLabelEl, roleInput);
+      unit.appendChild(roleBox);
+      grid.appendChild(unit);
+    } else {
+      grid.appendChild(frame);
+    }
     cardEls.push(frame);
   });
 

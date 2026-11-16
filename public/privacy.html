@@ -1,0 +1,308 @@
+<!DOCTYPE html>
+<html lang="ko">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>개인정보처리방침 (Privacy Policy) | IF4EVER</title>
+    <meta
+      name="description"
+      content="IF4EVER 개인정보처리방침 (Privacy Policy) — 점술 연산 로컬 처리 원칙 및 익명 게시판 Google OAuth 계정 정보 보호 안내."
+    />
+    <meta name="theme-color" content="#F7F7F5" />
+    <script>
+      if (location.hostname === 'if4ever.ywsz.work' || location.hostname === 'www.if4ever.ywsz.work' || location.hostname === 'www.if4ever.work') {
+        location.replace('https://if4ever.work' + location.pathname + location.search + location.hash);
+      }
+    </script>
+    <link rel="canonical" href="https://if4ever.work/privacy" />
+    <style>
+      :root {
+        --bg: #f7f7f5;
+        --surface: #ffffff;
+        --surface-subtle: #f0f0ec;
+        --text: #141414;
+        --muted: #6e6e6a;
+        --border: #d8d8d5;
+        --accent: #141414;
+      }
+      *, *::before, *::after {
+        box-sizing: border-box;
+        margin: 0;
+        padding: 0;
+        border-radius: 0 !important;
+        box-shadow: none !important;
+      }
+      body {
+        min-height: 100vh;
+        background-color: var(--bg);
+        color: var(--text);
+        font-family: 'Pretendard Variable', Pretendard, -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
+        font-size: 14px;
+        line-height: 1.7;
+        -webkit-font-smoothing: antialiased;
+      }
+      a { color: inherit; text-decoration: none; }
+      .legal-shell {
+        max-width: 920px;
+        margin: 0 auto;
+        padding: 18px 20px 56px;
+      }
+      .legal-topbar {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        flex-wrap: wrap;
+        gap: 10px;
+        padding: 10px 14px;
+        border: 1px solid var(--border);
+        background-color: var(--surface);
+        margin-bottom: 16px;
+      }
+      .brand-link {
+        font-family: 'JetBrains Mono', monospace;
+        font-weight: 700;
+        font-size: 13px;
+        letter-spacing: 0.04em;
+      }
+      .brand-sub {
+        font-weight: 400;
+        font-size: 11px;
+        color: var(--muted);
+        margin-left: 8px;
+      }
+      .topbar-btns {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        flex-wrap: wrap;
+      }
+      .btn-mono {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        padding: 5px 10px;
+        min-height: 28px;
+        border: 1px solid var(--border);
+        background-color: var(--surface);
+        color: var(--text);
+        font-family: 'JetBrains Mono', monospace;
+        font-size: 11.5px;
+        cursor: pointer;
+      }
+      .btn-mono:hover {
+        border-color: var(--accent);
+        background-color: var(--surface-subtle);
+      }
+      .legal-card {
+        border: 1px solid var(--border);
+        background-color: var(--surface);
+      }
+      .legal-header {
+        padding: 20px 24px;
+        border-bottom: 1px solid var(--border);
+        background-color: var(--surface-subtle);
+      }
+      .legal-tag {
+        display: inline-block;
+        font-family: 'JetBrains Mono', monospace;
+        font-size: 10.5px;
+        font-weight: 700;
+        padding: 2px 6px;
+        background-color: var(--accent);
+        color: #fff;
+        margin-bottom: 8px;
+      }
+      .legal-title {
+        font-size: 20px;
+        font-weight: 700;
+        margin-bottom: 4px;
+      }
+      .legal-meta {
+        font-family: 'JetBrains Mono', monospace;
+        font-size: 11.5px;
+        color: var(--muted);
+      }
+      .legal-body {
+        padding: 24px;
+        display: flex;
+        flex-direction: column;
+        gap: 20px;
+      }
+      .legal-section h2 {
+        font-size: 15px;
+        font-weight: 700;
+        margin-bottom: 8px;
+        padding-bottom: 4px;
+        border-bottom: 1px solid var(--border);
+      }
+      .legal-section p {
+        margin-bottom: 8px;
+      }
+      .legal-section ul {
+        padding-left: 20px;
+        display: flex;
+        flex-direction: column;
+        gap: 4px;
+      }
+      [hidden] { display: none !important; }
+    </style>
+  </head>
+  <body>
+    <div class="legal-shell">
+      <header class="legal-topbar">
+        <a href="/" class="brand-link">
+          IF4EVER<span class="brand-sub">PRIVACY POLICY</span>
+        </a>
+        <div class="topbar-btns">
+          <a href="/" class="btn-mono">← 홈으로</a>
+          <a href="/terms" class="btn-mono">이용약관</a>
+          <button type="button" id="btn-lang" class="btn-mono">🌐 EN</button>
+        </div>
+      </header>
+
+      <!-- 한국어 본문 -->
+      <article id="doc-ko" class="legal-card">
+        <div class="legal-header">
+          <span class="legal-tag">LEGAL // PRIVACY POLICY</span>
+          <h1 class="legal-title">IF4EVER 개인정보처리방침</h1>
+          <p class="legal-meta">시행일자: 2026-11-16 · 도메인: https://if4ever.work</p>
+        </div>
+        <div class="legal-body">
+          <section class="legal-section">
+            <h2>1. 개인정보 처리의 기본 원칙 (점술 데이터 무수집)</h2>
+            <p>
+              IF4EVER가 제공하는 26대 역학·점성술·오라클 연산 기능에서 사용자가 입력하는 생년월일시, 성별, 출생/관측 위경도, 점사 질문 및 저장 프로필은
+              <strong>외부 서버로 일절 전송되거나 저장되지 않으며</strong>, 오직 이용자의 웹 브라우저 내부(메모리 및 LocalStorage)에서만 처리됩니다.
+            </p>
+          </section>
+
+          <section class="legal-section">
+            <h2>2. 수집하는 개인정보 항목 및 수집 방법 (게시판 이용 시)</h2>
+            <p>익명 커뮤니티 게시판 가입·로그인 및 글/댓글 작성 시에만 Google OAuth 2.0 인증을 통해 최소한의 정보를 수집합니다.</p>
+            <ul>
+              <li><strong>필수 수집 항목 (Google OAuth)</strong>: Google 계정 고유 식별자(sub), 이메일 주소, 이메일 인증 여부, 기본 프로필 정보(이름, 프로필 이미지 URL, 언어 설정)</li>
+              <li><strong>서비스 이용 과정에서 자동 생성·수집되는 항목</strong>: 접속 일시, 일방향 암호화(SHA-256 해시)된 접속 IP 식별값, 세션 쿠키(HttpOnly)</li>
+            </ul>
+          </section>
+
+          <section class="legal-section">
+            <h2>3. 개인정보의 수집 및 이용 목적</h2>
+            <ul>
+              <li>익명 게시판 회원 가입 의사 확인, 본인 식별 및 로그인 세션 유지</li>
+              <li>무분별한 도배·스팸·자동화 악용 방지 및 운영정책 위반 행위 제재</li>
+              <li>불법 게시물·명예훼손·권리침해 등 법령상 분쟁 발생 시 수사기관 협조 및 법적 책임 규명</li>
+              <li>관리자 권한 확인 및 공지사항 관리</li>
+            </ul>
+          </section>
+
+          <section class="legal-section">
+            <h2>4. 익명 보장 및 제3자 제공 금지</h2>
+            <ul>
+              <li>커뮤니티 게시판의 모든 게시글과 댓글은 다른 이용자에게 <strong>'익명'</strong>으로만 표시되며, 이용자의 Google 이름·이메일·프로필 사진은 외부 화면이나 API 응답에 절대 공개되지 않습니다.</li>
+              <li>IF4EVER는 이용자의 개인정보를 외부 제3자에게 판매, 대여, 제공하지 않습니다. 단, 관계 법령에 의한 적법한 절차(영장 등)에 따른 요청이 있는 경우는 예외로 합니다.</li>
+            </ul>
+          </section>
+
+          <section class="legal-section">
+            <h2>5. 개인정보의 보관 및 파기</h2>
+            <ul>
+              <li>수집된 계정 정보는 Cloudflare D1 보안 데이터베이스에 암호화·접근통제 상태로 보관되며, 회원 탈퇴 요청 또는 서비스 종료 시 지체 없이 파기합니다.</li>
+              <li>단, 불법 행위 및 부정이용 방지를 위해 관계 법령에서 정한 일정 기간 동안 최소한의 기록이 보존될 수 있습니다.</li>
+            </ul>
+          </section>
+
+          <section class="legal-section">
+            <h2>6. 쿠키(Cookie) 및 로컬스토리지 운용</h2>
+            <ul>
+              <li><strong>HttpOnly 세션 쿠키</strong>: Google 로그인 상태 유지를 위해서만 사용되며 광고·추적 목적으로 사용되지 않습니다.</li>
+              <li><strong>브라우저 LocalStorage</strong>: 언어 설정, 프롬프트 번들, 사용자 기기 내 출생 프로필 저장용으로만 사용되며 브라우저 설정에서 언제든 삭제할 수 있습니다.</li>
+            </ul>
+          </section>
+
+          <section class="legal-section">
+            <h2>7. 이용자의 권리 및 문의처</h2>
+            <p>
+              이용자는 언제든지 로그아웃하거나 본인이 작성한 게시글·댓글을 직접 수정·삭제할 수 있으며, 계정 정보 열람·삭제(회원 탈퇴) 요청은 사이트 내 공지사항 안내 채널을 통해 접수하실 수 있습니다.
+            </p>
+          </section>
+        </div>
+      </article>
+
+      <!-- English Version -->
+      <article id="doc-en" class="legal-card" hidden>
+        <div class="legal-header">
+          <span class="legal-tag">LEGAL // PRIVACY POLICY</span>
+          <h1 class="legal-title">IF4EVER Privacy Policy</h1>
+          <p class="legal-meta">Effective Date: 2026-11-16 · Website: https://if4ever.work</p>
+        </div>
+        <div class="legal-body">
+          <section class="legal-section">
+            <h2>1. Core Principle — Zero Server Transmission of Divination Inputs</h2>
+            <p>
+              All birth dates, times, coordinates, gender settings, divination questions, and saved profiles entered into IF4EVER's 26 astrology, metaphysics, and oracle engines are
+              <strong>processed 100% locally inside your web browser</strong> and are never transmitted to or stored on any server.
+            </p>
+          </section>
+
+          <section class="legal-section">
+            <h2>2. Information Collected (Community Board Sign-Up Only)</h2>
+            <p>Personal data is collected solely when you sign up or sign in to use the Community Board via Google OAuth 2.0:</p>
+            <ul>
+              <li><strong>Google OAuth Data</strong>: Google unique account identifier (<code>sub</code>), verified email address, basic Google profile metadata (name, avatar URL, locale).</li>
+              <li><strong>Security Metadata</strong>: Login timestamps, one-way salted SHA-256 hash of client IP address upon posting, and an <code>HttpOnly</code> authentication session cookie.</li>
+            </ul>
+          </section>
+
+          <section class="legal-section">
+            <h2>3. Purpose of Use</h2>
+            <ul>
+              <li>Authenticating registered members and maintaining secure sign-in sessions.</li>
+              <li>Preventing spam, automated abuse, and violations of community guidelines.</li>
+              <li>Ensuring legal accountability in cases of unlawful content, defamation, or rights infringement.</li>
+            </ul>
+          </section>
+
+          <section class="legal-section">
+            <h2>4. Public Anonymity &amp; Non-Disclosure to Third Parties</h2>
+            <ul>
+              <li>All community posts and comments are displayed strictly as <strong>Anonymous</strong>. Your Google email, name, and profile photo are never exposed to other users or public API responses.</li>
+              <li>We never sell, rent, or share Google user data with third parties or advertising networks, except where strictly required by applicable law.</li>
+            </ul>
+          </section>
+
+          <section class="legal-section">
+            <h2>5. Data Storage, Retention &amp; Deletion</h2>
+            <ul>
+              <li>Account records are securely stored in Cloudflare D1 and deleted promptly upon account deletion request or service termination, subject to applicable statutory retention obligations.</li>
+              <li>You may edit or delete your own posts and comments at any time while signed in.</li>
+            </ul>
+          </section>
+        </div>
+      </article>
+    </div>
+
+    <script>
+      (function () {
+        var key = 'if4ever.lang';
+        var params = new URLSearchParams(window.location.search);
+        var lang = params.get('lang') || localStorage.getItem(key) || 'ko';
+        var koEl = document.getElementById('doc-ko');
+        var enEl = document.getElementById('doc-en');
+        var btn = document.getElementById('btn-lang');
+        function apply(l) {
+          var isEn = l === 'en';
+          document.documentElement.lang = isEn ? 'en' : 'ko';
+          koEl.hidden = isEn;
+          enEl.hidden = !isEn;
+          btn.textContent = isEn ? '🌐 KO' : '🌐 EN';
+        }
+        apply(lang);
+        btn.addEventListener('click', function () {
+          lang = lang === 'en' ? 'ko' : 'en';
+          try { localStorage.setItem(key, lang); } catch (e) {}
+          apply(lang);
+        });
+      })();
+    </script>
+  </body>
+</html>

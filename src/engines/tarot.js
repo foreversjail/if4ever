@@ -99,7 +99,70 @@ export const TAROT_SPREADS = [
       { idx: 5, role: '선택지 B의 최종 결과 (Path B Outcome)' },
     ],
   },
+  {
+    id: 'free-spread',
+    nameKo: '자유 스프레드 — 카드 수·자리 직접 입력 (1~12장)',
+    nameEn: 'Free Spread — Custom Count & Position Roles (1–12 Cards)',
+    isFreeSpread: true,
+    positions: [],
+  },
 ];
+
+export const TAROT_FREE_MIN_CARDS = 1;
+export const TAROT_FREE_MAX_CARDS = 12;
+
+const freeSpreadRevealSession = {
+  sessionKey: '',
+  revealedSet: new Set(),
+};
+
+function makeFreeSessionKey(seed, count) {
+  return `${String(seed ?? '')}::${Number(count) || 3}`;
+}
+
+export function clampFreeCardCount(raw) {
+  const n = Math.trunc(Number(raw));
+  if (!Number.isFinite(n)) return 3;
+  return Math.max(TAROT_FREE_MIN_CARDS, Math.min(TAROT_FREE_MAX_CARDS, n));
+}
+
+export function normalizeFreeLabels(rawLabels) {
+  const src = Array.isArray(rawLabels) ? rawLabels : [];
+  return Array.from({ length: TAROT_FREE_MAX_CARDS }, (_, i) => String(src[i] ?? ''));
+}
+
+export function getTarotFreeRevealedIndices(seed, count) {
+  const key = makeFreeSessionKey(seed, count);
+  if (freeSpreadRevealSession.sessionKey !== key) {
+    return [];
+  }
+  const limit = clampFreeCardCount(count);
+  return Array.from(freeSpreadRevealSession.revealedSet)
+    .filter((idx) => idx >= 0 && idx < limit)
+    .sort((a, b) => a - b);
+}
+
+export function setTarotFreeCardRevealed(seed, count, index, revealed = true) {
+  const limit = clampFreeCardCount(count);
+  const key = makeFreeSessionKey(seed, limit);
+  if (freeSpreadRevealSession.sessionKey !== key) {
+    freeSpreadRevealSession.sessionKey = key;
+    freeSpreadRevealSession.revealedSet = new Set();
+  }
+  if (index >= 0 && index < limit) {
+    if (revealed) freeSpreadRevealSession.revealedSet.add(index);
+    else freeSpreadRevealSession.revealedSet.delete(index);
+  }
+}
+
+export function setAllTarotFreeCardsRevealed(seed, count, revealed = true) {
+  const limit = clampFreeCardCount(count);
+  const key = makeFreeSessionKey(seed, limit);
+  freeSpreadRevealSession.sessionKey = key;
+  freeSpreadRevealSession.revealedSet = revealed
+    ? new Set(Array.from({ length: limit }, (_, i) => i))
+    : new Set();
+}
 
 /* ==========================================================================
    78-CARD LOSSLESS MASTER DATABASE (MAJOR 22 + MINOR 56)
@@ -629,32 +692,70 @@ function analyzeDistributionAndNumerology(drawnCards) {
 
 export function evaluateTarot(context = {}, meta = {}) {
   const {
+    lang = 'ko',
     seed = 'IF4E-TAROT',
     ritualTimestamp = { date: '', time: '' },
     question = '',
     config = {},
+    forceRevealAll = false,
   } = context;
 
+  const isEn = lang === 'en';
   const reversalsEnabled = Boolean(config.reversalsEnabled);
   const spreadId = config.spreadId || 'three-ppf';
   const spread = TAROT_SPREADS.find((s) => s.id === spreadId) || TAROT_SPREADS[0];
-  const rng = createSeededRng(seed, `tarot-${spread.id}`);
+  const isFreeSpread = Boolean(spread.isFreeSpread);
+  const freeCardCount = clampFreeCardCount(config.freeCardCount ?? 3);
+  const freeLabels = normalizeFreeLabels(config.freeLabels);
+
+  const activePositions = isFreeSpread
+    ? Array.from({ length: freeCardCount }, (_, i) => {
+        const customRole = freeLabels[i].trim();
+        return {
+          idx: i + 1,
+          customRole,
+          role:
+            customRole ||
+            (isEn
+              ? `Custom Position #${i + 1} (Unlabeled)`
+              : `자유 포지션 #${i + 1} (자리 미지정)`),
+        };
+      })
+    : spread.positions;
+
+  const rngDomain = isFreeSpread ? `tarot-free-${freeCardCount}` : `tarot-${spread.id}`;
+  const rng = createSeededRng(seed, rngDomain);
   const tsFormatted = formatRitualTimestamp(ritualTimestamp);
 
-  const rawSelection = rng.drawUnique(TAROT_MASTER_DB, spread.positions.length).map((card) => ({
+  const revealedSet = isFreeSpread
+    ? forceRevealAll
+      ? new Set(Array.from({ length: freeCardCount }, (_, i) => i))
+      : new Set(getTarotFreeRevealedIndices(seed, freeCardCount))
+    : null;
+
+  const rawSelection = rng.drawUnique(TAROT_MASTER_DB, activePositions.length).map((card) => ({
     card,
     isReversed: reversalsEnabled ? rng.nextBool(0.5) : false,
   }));
 
   const drawnCards = rawSelection.map(({ card, isReversed }, idx) => {
-    const pos = spread.positions[idx];
+    const pos = activePositions[idx];
     const activeMeaning = isReversed ? card.reversed : card.upright;
+    const isFaceDown = isFreeSpread ? !revealedSet.has(idx) : false;
+    const shortLabel = isFreeSpread
+      ? pos.customRole
+        ? `#${pos.idx} ${pos.customRole}`
+        : `#${pos.idx} ${isEn ? `Slot ${pos.idx}` : `자리 ${pos.idx}`}`
+      : `${pos.idx}. ${pos.role.split('(')[0].trim()}`;
+
     return {
       ...card,
       isReversed,
+      isFaceDown,
+      customRoleInput: isFreeSpread ? freeLabels[idx] : '',
       positionIndex: pos.idx,
       positionRole: pos.role,
-      positionLabel: `${pos.idx}. ${pos.role.split('(')[0].trim()}`,
+      positionLabel: shortLabel,
       title: `${card.nameKo} (${card.nameEn})`,
       subtitle: `${card.astro.split('—')[0].trim()}`,
       keywords: activeMeaning,
@@ -663,9 +764,32 @@ export function evaluateTarot(context = {}, meta = {}) {
     };
   });
 
-  const dignityLines = analyzeElementalDignities(drawnCards);
-  const distLines = analyzeDistributionAndNumerology(drawnCards);
+  const revealedCount = isFreeSpread
+    ? drawnCards.filter((c) => !c.isFaceDown).length
+    : drawnCards.length;
+  const allRevealed = !isFreeSpread || forceRevealAll || revealedCount === drawnCards.length;
+
+  const dignityLines = allRevealed
+    ? analyzeElementalDignities(drawnCards)
+    : [
+        isEn
+          ? `- [Face-Down Guard Active]: Flip all ${drawnCards.length} cards (${revealedCount}/${drawnCards.length} revealed) to compute full Elemental Dignities. (Copying the prompt automatically reveals and exports all cards.)`
+          : `- [카드 뒷면 스포일러 방지 대기 중]: 전체 ${drawnCards.length}장 중 ${revealedCount}장 공개됨 — 모든 카드를 뒤집어 오픈하면 황금새벽회 원소 품위 연산이 표시됩니다. (복사 버튼 클릭 시 전체 결과가 즉시 공개·복사됩니다.)`,
+      ];
+  const distLines = allRevealed
+    ? analyzeDistributionAndNumerology(drawnCards)
+    : [
+        isEn
+          ? `- [Face-Down Guard Active]: ${revealedCount}/${drawnCards.length} cards revealed. Click each card back or press "Reveal All Cards" to view distribution statistics.`
+          : `- [카드 뒷면 스포일러 방지 대기 중]: 현재 ${revealedCount}/${drawnCards.length}장 오픈됨 — 각 카드 뒷면을 클릭하거나 [전체 카드 오픈] 버튼을 눌러 공개하세요.`,
+      ];
+
   const cardDetailLines = drawnCards.map((c) => {
+    if (c.isFaceDown && !forceRevealAll) {
+      return isEn
+        ? `[#${c.positionIndex} · ${c.positionRole}]: [🂠 Face-Down Card Back — Click the card or "Reveal All" to flip]`
+        : `[#${c.positionIndex} · ${c.positionRole}]: [🂠 카드 뒷면 대기 중 — 카드를 클릭하거나 '전체 카드 오픈' 버튼을 눌러 뒤집으세요]`;
+    }
     const orientLabel = c.isReversed ? '역방향 (Reversed ↓)' : '정방향 (Upright ↑)';
     return [
       `[#${c.positionIndex} · ${c.positionRole}]: [${c.code.toUpperCase()}] ${c.nameKo} (${c.nameEn}) — ${orientLabel}`,
@@ -678,12 +802,14 @@ export function evaluateTarot(context = {}, meta = {}) {
   const serial = meta.serial || 'ORACLE-WESTERN-01';
   const titleKo = meta.titleKo || '웨이트 타로';
   const titleEn = meta.titleEn || 'Rider-Waite-Smith Tarot';
+  const spreadDisplayKo = isFreeSpread ? `자유 스프레드 (${drawnCards.length}장 사용자 정의 배열)` : spread.nameKo;
+  const spreadDisplayEn = isFreeSpread ? `Custom Free Spread (${drawnCards.length} Cards)` : spread.nameEn;
 
   const rawLines = [
     `[IF4EVER ORACLE TELEMETRY // ${serial}. ${titleKo} (${titleEn})]`,
     `- 질문(Question): ${String(question ?? '').trim() || '(미지정 — 현재 시점의 전반적 원형 흐름 리딩)'}`,
     `- 점사 시각(Ritual Timestamp): ${tsFormatted}`,
-    `- 스프레드 명칭(Spread): ${spread.nameKo} [${spread.nameEn}] (${drawnCards.length}장)`,
+    `- 스프레드 명칭(Spread): ${spreadDisplayKo} [${spreadDisplayEn}] (${drawnCards.length}장)`,
     `- 작동 모드 & 재현 시드(Seed): 디지털 CSPRNG 셔플 (Digital Sortilege) | Seed=${rng.seed} (PRNG Digest: 0x${rng.fingerprint})`,
     `- 역방향(Reversed) 옵션: ${reversalsEnabled ? 'ON (역방향 활성)' : 'OFF (정방향 전용 — 기본값)'}`,
     '',
@@ -713,19 +839,61 @@ export function evaluateTarot(context = {}, meta = {}) {
       supportsRws: true,
       layout: 'spread',
       cards: drawnCards,
+      freeSpread: isFreeSpread
+        ? {
+            enabled: true,
+            cardCount: freeCardCount,
+            labels: freeLabels.slice(0, freeCardCount),
+            revealedCount,
+            allRevealed,
+          }
+        : null,
     },
     rawText: rawLines.join('\n'),
   };
 }
 
-export function renderTarotSlot(slotEl, { config, setConfig, onRecompute }) {
+export function renderTarotSlot(slotEl, { state, config, setConfig, onRecompute }) {
   const spreadId = config.spreadId || 'three-ppf';
   const spread = TAROT_SPREADS.find((s) => s.id === spreadId) || TAROT_SPREADS[0];
   const reversalsEnabled = Boolean(config.reversalsEnabled);
+  const isFreeSpread = Boolean(spread.isFreeSpread);
+  const freeCardCount = clampFreeCardCount(config.freeCardCount ?? 3);
+  const seed = state?.seed || 'IF4E-TAROT';
+  const revealedCount = isFreeSpread ? getTarotFreeRevealedIndices(seed, freeCardCount).length : 0;
+  const allRevealed = isFreeSpread && revealedCount >= freeCardCount;
 
   const spreadOptionsHtml = TAROT_SPREADS.map(
     (sp) => `<option value="${sp.id}" ${sp.id === spread.id ? 'selected' : ''}>${sp.nameKo}</option>`
   ).join('');
+
+  const countOptionsHtml = Array.from({ length: TAROT_FREE_MAX_CARDS }, (_, i) => {
+    const cnt = i + 1;
+    return `<option value="${cnt}" ${cnt === freeCardCount ? 'selected' : ''}>${cnt}장</option>`;
+  }).join('');
+
+  const freeControlsHtml = isFreeSpread
+    ? `
+      <div class="slot-controls-row tarot-free-controls-row">
+        <label class="field-inline">
+          <span class="field-tag">뽑을 카드 개수 (1~12장):</span>
+          <select id="select-tarot-free-count" class="input-mono">${countOptionsHtml}</select>
+        </label>
+        <button type="button" id="btn-tarot-free-reveal-all" class="btn-square btn-compact" ${allRevealed ? 'disabled' : ''}>
+          🃏 전체 카드 오픈
+        </button>
+        <button type="button" id="btn-tarot-free-cover-all" class="btn-square btn-compact" ${revealedCount === 0 ? 'disabled' : ''}>
+          🂠 전체 뒷면으로 덮기
+        </button>
+        <button type="button" id="btn-tarot-free-clear-labels" class="btn-square btn-compact">
+          ✕ 자리 입력 비우기
+        </button>
+      </div>
+      <p class="tarot-free-guide-note">
+        ※ 아래 화면에 뜬 각 카드 뒷면 하단 입력칸에 자리 의미를 자유롭게 입력하세요 (예: 전체 - 보조1 - 보조2 / 상대방 생각 - 내 생각 - 결론). 카드를 클릭하면 앞면이 공개됩니다.
+      </p>
+    `
+    : '';
 
   slotEl.innerHTML = `
     <div class="slot-panel">
@@ -739,16 +907,45 @@ export function renderTarotSlot(slotEl, { config, setConfig, onRecompute }) {
           <span>역방향(Reversed) 허용</span>
         </label>
       </div>
+      ${freeControlsHtml}
     </div>
   `;
 
   slotEl.querySelector('#select-tarot-spread')?.addEventListener('change', (e) => {
-    setConfig({ spreadId: e.target.value }, 'tarot-spread');
+    const nextSpreadId = e.target.value;
+    if (nextSpreadId === 'free-spread') {
+      setAllTarotFreeCardsRevealed(seed, freeCardCount, false);
+    }
+    setConfig({ spreadId: nextSpreadId }, 'tarot-spread');
     onRecompute(true);
   });
 
   slotEl.querySelector('#chk-tarot-reversals')?.addEventListener('change', (e) => {
     setConfig({ reversalsEnabled: e.target.checked }, 'tarot-reversals');
+    onRecompute(true);
+  });
+
+  slotEl.querySelector('#select-tarot-free-count')?.addEventListener('change', (e) => {
+    const nextCount = clampFreeCardCount(e.target.value);
+    setAllTarotFreeCardsRevealed(seed, nextCount, false);
+    setConfig({ freeCardCount: nextCount }, 'tarot-free-count');
+    onRecompute(true);
+  });
+
+  slotEl.querySelector('#btn-tarot-free-reveal-all')?.addEventListener('click', () => {
+    setAllTarotFreeCardsRevealed(seed, freeCardCount, true);
+    setConfig({}, 'tarot-free-flip-slot');
+    onRecompute(true);
+  });
+
+  slotEl.querySelector('#btn-tarot-free-cover-all')?.addEventListener('click', () => {
+    setAllTarotFreeCardsRevealed(seed, freeCardCount, false);
+    setConfig({}, 'tarot-free-flip-slot');
+    onRecompute(true);
+  });
+
+  slotEl.querySelector('#btn-tarot-free-clear-labels')?.addEventListener('click', () => {
+    setConfig({ freeLabels: normalizeFreeLabels([]) }, 'tarot-free-clear');
     onRecompute(true);
   });
 }
@@ -758,6 +955,8 @@ export const tarotEngine = {
   defaultOptions: {
     spreadId: 'three-ppf',
     reversalsEnabled: false,
+    freeCardCount: 3,
+    freeLabels: Array.from({ length: TAROT_FREE_MAX_CARDS }, () => ''),
   },
   evaluate: evaluateTarot,
   renderSlot: renderTarotSlot,
