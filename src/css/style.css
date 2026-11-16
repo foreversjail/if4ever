@@ -3157,6 +3157,10 @@ a.channel-card {
   font-size: 12.5px;
 }
 
+.board-list-table.is-notice-list .board-list-row {
+  grid-template-columns: 64px minmax(0, 1fr) 100px 104px;
+}
+
 .board-list-row:last-child {
   border-bottom: none;
 }
@@ -3683,8 +3687,7 @@ a.channel-card {
     padding: 10px 12px;
   }
 
-  .board-list-row .col-id,
-  .board-list-row .col-views {
+  .board-list-row .col-id {
     display: none;
   }
 
@@ -3693,10 +3696,16 @@ a.channel-card {
   }
 
   .board-list-row .col-author,
-  .board-list-row .col-date {
+  .board-list-row .col-date,
+  .board-list-row .col-views {
     display: inline;
     font-size: 11px;
     color: var(--muted);
+    text-align: left;
+  }
+
+  .board-list-row .col-views::before {
+    content: attr(data-views-label);
   }
 
   .board-comment-children {

@@ -370,21 +370,6 @@ async function handleApiRequest(request, env) {
   if (pathname === '/api/posts' && method === 'GET') {
     const rawCategory = url.searchParams.get('category');
     const category = rawCategory === 'notice' ? 'notice' : 'uncategorized';
-    if (category === 'uncategorized') {
-      const viewer = await getAuthenticatedUser(request, env);
-      if (!viewer) {
-        return jsonResponse(
-          { error: 'UNAUTHORIZED', message: '커뮤니티 게시판을 이용하려면 구글 로그인이 필요합니다.' },
-          401
-        );
-      }
-      if (viewer.status !== 'active') {
-        return jsonResponse(
-          { error: 'SIGNUP_REQUIRED', message: '회원가입 약관 동의를 완료해 주세요.' },
-          403
-        );
-      }
-    }
     const page = Math.max(1, Math.min(10000, Number.parseInt(url.searchParams.get('page') || '1', 10) || 1));
     const limit = Math.max(1, Math.min(50, Number.parseInt(url.searchParams.get('limit') || '20', 10) || 20));
     const offset = (page - 1) * limit;
@@ -433,11 +418,12 @@ async function handleApiRequest(request, env) {
       rows = res.results || [];
     }
 
+    const isNoticeCategory = category === 'notice';
     const items = rows.map((r) => ({
       id: r.id,
       title: r.title,
-      authorType: category === 'notice' ? 'admin' : 'anon',
-      viewCount: Number(r.view_count || 0),
+      authorType: isNoticeCategory ? 'admin' : 'anon',
+      ...(isNoticeCategory ? {} : { viewCount: Number(r.view_count || 0) }),
       commentCount: Number(r.comment_count || 0),
       createdAt: r.created_at,
       updatedAt: r.updated_at,
@@ -623,24 +609,10 @@ async function handleApiRequest(request, env) {
         return jsonResponse({ error: 'NOT_FOUND', message: '존재하지 않거나 삭제된 게시글입니다.' }, 404);
       }
 
-      if (post.category === 'uncategorized') {
-        if (!currentUser) {
-          return jsonResponse(
-            { error: 'UNAUTHORIZED', message: '커뮤니티 게시글을 열람하려면 구글 로그인이 필요합니다.' },
-            401
-          );
-        }
-        if (currentUser.status !== 'active') {
-          return jsonResponse(
-            { error: 'SIGNUP_REQUIRED', message: '회원가입 약관 동의를 완료해 주세요.' },
-            403
-          );
-        }
-      }
-
+      const isCommunityPost = post.category === 'uncategorized';
       const noViewInc = url.searchParams.get('noView') === '1';
       let nextViewCount = Number(post.view_count || 0);
-      if (!noViewInc) {
+      if (isCommunityPost && !noViewInc) {
         await env.DB.prepare('UPDATE posts SET view_count = view_count + 1 WHERE id = ?')
           .bind(postId)
           .run();
@@ -695,7 +667,7 @@ async function handleApiRequest(request, env) {
         title: post.title,
         contentHtml: post.content_html,
         authorType: post.category === 'notice' ? 'admin' : 'anon',
-        viewCount: nextViewCount,
+        ...(isCommunityPost ? { viewCount: nextViewCount } : {}),
         commentCount: Number(post.comment_count || 0),
         createdAt: post.created_at,
         updatedAt: post.updated_at,

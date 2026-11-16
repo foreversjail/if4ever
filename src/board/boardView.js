@@ -39,6 +39,7 @@ const boardState = {
   // Editor mode override ('none' | 'write' | 'edit')
   editorMode: 'none',
   editingPost: null, // full post object when editing
+  signupModalOpen: false,
 };
 
 let renderSeq = 0;
@@ -81,6 +82,10 @@ function consumeUrlAuthNotice(lang) {
   const authError = params.get('authError');
   const hasSignupFlag = params.has('signup');
   if (!authError && !hasSignupFlag) return;
+
+  if (hasSignupFlag) {
+    boardState.signupModalOpen = true;
+  }
 
   const isEn = lang === 'en';
   if (authError) {
@@ -142,10 +147,23 @@ function renderHeaderActions(headerActionsEl, route, lang) {
   }
 
   if (!boardState.authenticated || !boardState.user) {
+    if (!isNotice && boardState.editorMode === 'none') {
+      const guestWriteBtn = document.createElement('button');
+      guestWriteBtn.type = 'button';
+      guestWriteBtn.className = 'btn-mono';
+      guestWriteBtn.textContent = isEn ? '✏️ Write Post' : '✏️ 글쓰기';
+      guestWriteBtn.addEventListener('click', () => {
+        boardState.editorMode = 'write';
+        boardState.editingPost = null;
+        syncBoardRouteView(route, { lang });
+      });
+      headerActionsEl.appendChild(guestWriteBtn);
+    }
+
     const loginLink = document.createElement('a');
     loginLink.href = getGoogleLoginHref(returnTo);
     loginLink.className = 'btn-mono btn-solid';
-    loginLink.textContent = isEn ? 'Google Sign Up / Login' : 'Google 회원가입 / 로그인';
+    loginLink.textContent = isEn ? '🔑 Google Sign Up / Login' : '🔑 Google 회원가입 / 로그인';
     headerActionsEl.appendChild(loginLink);
     return;
   }
@@ -169,6 +187,18 @@ function renderHeaderActions(headerActionsEl, route, lang) {
     ? 'Your email is visible only to you and never shown on posts or comments.'
     : '본인 확인용 마스킹 이메일이며 게시글·댓글에는 절대 노출되지 않습니다.';
   headerActionsEl.appendChild(userBadge);
+
+  if (boardState.user.status === 'pending' && !boardState.signupModalOpen) {
+    const finishSignupBtn = document.createElement('button');
+    finishSignupBtn.type = 'button';
+    finishSignupBtn.className = 'btn-mono btn-solid';
+    finishSignupBtn.textContent = isEn ? '✓ Complete Sign-Up' : '✓ 회원가입 완료하기';
+    finishSignupBtn.addEventListener('click', () => {
+      boardState.signupModalOpen = true;
+      syncBoardRouteView(route, { lang });
+    });
+    headerActionsEl.appendChild(finishSignupBtn);
+  }
 
   const canWriteHere =
     boardState.user.status === 'active' && (!isNotice || boardState.user.isAdmin);
@@ -202,6 +232,7 @@ function renderHeaderActions(headerActionsEl, route, lang) {
       boardState.user = null;
       boardState.editorMode = 'none';
       boardState.editingPost = null;
+      boardState.signupModalOpen = false;
       notifyToast(isEn ? 'Signed out.' : '로그아웃되었습니다.');
       syncBoardRouteView(route, { lang });
     } catch (err) {
@@ -245,21 +276,21 @@ function buildLoginRequiredGate(route, lang) {
   const title = document.createElement('h3');
   title.className = 'board-gate-title';
   title.textContent = isEn
-    ? 'Sign up with Google to enter the Anonymous Community'
-    : '익명 커뮤니티 이용을 위해 Google 회원가입·로그인이 필요합니다';
+    ? 'Sign up with Google to Write Posts & Comments'
+    : '글·댓글 작성을 위해 Google 회원가입·로그인이 필요합니다';
 
   const list = document.createElement('ul');
   list.className = 'board-gate-list';
   const points = isEn
     ? [
+        'Reading posts and comments is open to everyone without signing in.',
         'All posts and comments are displayed 100% anonymously (no nickname, email, or avatar exposed).',
-        'Google OAuth verification prevents spam and automated abuse.',
-        'New accounts complete a one-time membership consent step immediately after Google sign-in.',
+        'Only writing posts or comments requires Google OAuth sign-up to prevent spam and abuse.',
       ]
     : [
+        '게시글 목록 및 본문·댓글 읽기는 비회원도 자유롭게 열람할 수 있습니다.',
         '모든 게시글과 댓글은 100% 익명(익명, 익명 1 등)으로만 표시되며 이름·이메일·프로필은 절대 노출되지 않습니다.',
-        '무분별한 도배·스팸 방지를 위해 Google OAuth 인증을 거친 회원만 게시판을 이용할 수 있습니다.',
-        '최초 1회 Google 인증 후 약관 동의를 거치면 즉시 회원가입이 완료됩니다.',
+        '무분별한 도배·스팸 방지를 위해 글·댓글 작성 시에만 Google OAuth 회원가입 인증이 필요합니다.',
       ];
   points.forEach((txt) => {
     const li = document.createElement('li');
@@ -274,10 +305,20 @@ function buildLoginRequiredGate(route, lang) {
   googleBtn.href = getGoogleLoginHref(returnTo);
   googleBtn.className = 'btn-mono btn-solid board-google-btn';
   googleBtn.textContent = isEn
-    ? 'Continue with Google (Sign Up / Login)'
-    : 'Google 계정으로 회원가입 / 로그인';
+    ? '🔑 Continue with Google (Sign Up / Login)'
+    : '🔑 Google 계정으로 회원가입 / 로그인';
 
-  actions.appendChild(googleBtn);
+  const backBtn = document.createElement('button');
+  backBtn.type = 'button';
+  backBtn.className = 'btn-mono';
+  backBtn.textContent = isEn ? '← Back to Reading' : '← 글 읽기로 돌아가기';
+  backBtn.addEventListener('click', () => {
+    boardState.editorMode = 'none';
+    boardState.editingPost = null;
+    syncBoardRouteView(route, { lang });
+  });
+
+  actions.append(googleBtn, backBtn);
   card.append(badge, title, list, actions);
   return card;
 }
@@ -340,6 +381,16 @@ function buildPendingSignupCard(route, lang) {
   submitBtn.className = 'btn-mono btn-solid';
   submitBtn.textContent = isEn ? '✓ Complete Sign-Up' : '✓ 회원가입 완료하고 시작하기';
 
+  const readOnlyBtn = document.createElement('button');
+  readOnlyBtn.type = 'button';
+  readOnlyBtn.className = 'btn-mono';
+  readOnlyBtn.textContent = isEn ? 'Read Only for Now' : '나중에 동의 (읽기만 계속)';
+  readOnlyBtn.addEventListener('click', () => {
+    boardState.signupModalOpen = false;
+    boardState.editorMode = 'none';
+    syncBoardRouteView(route, { lang });
+  });
+
   const cancelBtn = document.createElement('button');
   cancelBtn.type = 'button';
   cancelBtn.className = 'btn-mono';
@@ -358,6 +409,7 @@ function buildPendingSignupCard(route, lang) {
     try {
       const res = await completeGoogleSignup(true);
       boardState.user = res.user;
+      boardState.signupModalOpen = false;
       notifyToast(
         isEn
           ? 'Sign-up completed! Welcome to the IF4EVER board.'
@@ -374,10 +426,11 @@ function buildPendingSignupCard(route, lang) {
     await logoutGoogleSession().catch(() => {});
     boardState.authenticated = false;
     boardState.user = null;
+    boardState.signupModalOpen = false;
     syncBoardRouteView(route, { lang });
   });
 
-  actions.append(submitBtn, cancelBtn);
+  actions.append(submitBtn, readOnlyBtn, cancelBtn);
   card.append(badge, title, accountInfo, list, chkLabel, actions);
   return card;
 }
@@ -439,11 +492,11 @@ function buildPostEditorView(route, lang) {
 
     const optUncat = document.createElement('option');
     optUncat.value = 'uncategorized';
-    optUncat.textContent = isEn ? 'Uncategorized (Community View)' : '미분류 (커뮤니티 노출)';
+    optUncat.textContent = isEn ? 'Uncategorized' : '미분류';
 
     const optNotice = document.createElement('option');
     optNotice.value = 'notice';
-    optNotice.textContent = isEn ? 'Notice (Notice View)' : '공지사항 (공지 메뉴 노출)';
+    optNotice.textContent = isEn ? 'Notice' : '공지사항';
 
     categorySelect.append(optUncat, optNotice);
     const defaultCat = isEdit
@@ -654,14 +707,29 @@ function renderCommentSection(post, flatComments, route, lang, refreshDetail) {
     const loginPrompt = document.createElement('div');
     loginPrompt.className = 'board-comment-login-prompt';
     const msg = document.createElement('span');
-    msg.textContent = isEn
-      ? 'Sign up / log in with Google to leave an anonymous comment.'
-      : '댓글을 작성하려면 Google 회원가입·로그인이 필요합니다.';
-    const link = document.createElement('a');
-    link.href = getGoogleLoginHref(route.path);
-    link.className = 'btn-mono';
-    link.textContent = isEn ? 'Google Login' : 'Google 로그인';
-    loginPrompt.append(msg, link);
+    if (boardState.authenticated && boardState.user?.status === 'pending') {
+      msg.textContent = isEn
+        ? 'Complete the one-time sign-up agreement to write anonymous comments.'
+        : '회원가입 약관 동의를 완료하면 익명 댓글·답글을 작성할 수 있습니다.';
+      const finishBtn = document.createElement('button');
+      finishBtn.type = 'button';
+      finishBtn.className = 'btn-mono btn-solid';
+      finishBtn.textContent = isEn ? '✓ Complete Sign-Up' : '✓ 회원가입 완료하기';
+      finishBtn.addEventListener('click', () => {
+        boardState.signupModalOpen = true;
+        syncBoardRouteView(route, { lang });
+      });
+      loginPrompt.append(msg, finishBtn);
+    } else {
+      msg.textContent = isEn
+        ? 'Sign up / log in with Google to leave an anonymous comment.'
+        : '댓글·답글을 작성하려면 Google 회원가입·로그인이 필요합니다. (작성자는 익명으로 표시됩니다)';
+      const link = document.createElement('a');
+      link.href = getGoogleLoginHref(route.path);
+      link.className = 'btn-mono btn-solid';
+      link.textContent = isEn ? '🔑 Google Sign Up / Login' : '🔑 Google 회원가입 / 로그인';
+      loginPrompt.append(msg, link);
+    }
     section.appendChild(loginPrompt);
   }
 
@@ -798,6 +866,24 @@ function renderCommentSection(post, flatComments, route, lang, refreshDetail) {
             requestAnimationFrame(() => rArea.focus());
           });
           rightActions.appendChild(replyBtn);
+        } else {
+          const guestReplyBtn = document.createElement('button');
+          guestReplyBtn.type = 'button';
+          guestReplyBtn.className = 'comment-action-btn';
+          guestReplyBtn.textContent = isEn ? 'Reply' : '답글';
+          guestReplyBtn.addEventListener('click', () => {
+            if (boardState.authenticated && boardState.user?.status === 'pending') {
+              boardState.signupModalOpen = true;
+              syncBoardRouteView(route, { lang });
+              return;
+            }
+            notifyToast(
+              isEn
+                ? 'Please sign up / log in with Google to write a reply.'
+                : '답글을 작성하려면 Google 회원가입·로그인이 필요합니다.'
+            );
+          });
+          rightActions.appendChild(guestReplyBtn);
         }
 
         if (node.canEdit) {
@@ -1024,11 +1110,15 @@ async function renderPostDetailView(mountEl, route, lang, currentSeq) {
       const dateSpan = document.createElement('span');
       dateSpan.textContent = formatBoardDate(post.createdAt, { includeTime: true });
 
-      const viewsSpan = document.createElement('span');
-      viewsSpan.textContent = isEn ? `Views ${post.viewCount}` : `조회 ${post.viewCount}`;
-
-      // Notice: NO category info is rendered on Community view!
-      metaRow.append(authorSpan, dateSpan, viewsSpan);
+      metaRow.append(authorSpan, dateSpan);
+      // View count is shown ONLY on Community ('uncategorized'), NOT on Notice ('notice')
+      if (!isNoticeRoute && post.category !== 'notice') {
+        const viewsSpan = document.createElement('span');
+        viewsSpan.textContent = isEn
+          ? `Views ${post.viewCount ?? 0}`
+          : `조회 ${post.viewCount ?? 0}`;
+        metaRow.appendChild(viewsSpan);
+      }
       articleHead.append(h1, metaRow);
 
       const contentDiv = document.createElement('div');
@@ -1127,7 +1217,7 @@ async function renderPostListView(mountEl, route, lang, currentSeq) {
   mountEl.appendChild(toolbar);
 
   const listBox = document.createElement('div');
-  listBox.className = 'board-list-table';
+  listBox.className = `board-list-table${isNotice ? ' is-notice-list' : ''}`;
   mountEl.appendChild(listBox);
 
   try {
@@ -1169,7 +1259,7 @@ async function renderPostListView(mountEl, route, lang, currentSeq) {
       <span class="col-title">${isEn ? 'TITLE' : '제목'}</span>
       <span class="col-author">${isEn ? 'AUTHOR' : '작성자'}</span>
       <span class="col-date">${isEn ? 'DATE' : '작성일'}</span>
-      <span class="col-views">${isEn ? 'VIEWS' : '조회'}</span>
+      ${isNotice ? '' : `<span class="col-views">${isEn ? 'VIEWS' : '조회'}</span>`}
     `;
     listBox.appendChild(headRow);
 
@@ -1211,11 +1301,15 @@ async function renderPostListView(mountEl, route, lang, currentSeq) {
       dateSpan.className = 'col-date';
       dateSpan.textContent = formatBoardDate(item.createdAt);
 
-      const viewsSpan = document.createElement('span');
-      viewsSpan.className = 'col-views';
-      viewsSpan.textContent = String(item.viewCount);
+      rowLink.append(idSpan, titleWrap, authorSpan, dateSpan);
+      if (!isNotice) {
+        const viewsSpan = document.createElement('span');
+        viewsSpan.className = 'col-views';
+        viewsSpan.dataset.viewsLabel = isEn ? 'Views ' : '조회 ';
+        viewsSpan.textContent = String(item.viewCount ?? 0);
+        rowLink.appendChild(viewsSpan);
+      }
 
-      rowLink.append(idSpan, titleWrap, authorSpan, dateSpan, viewsSpan);
       listBox.appendChild(rowLink);
     });
 
@@ -1326,20 +1420,23 @@ export async function syncBoardRouteView(route, state) {
     return;
   }
 
-  // First-time Google OAuth user must complete sign-up agreement first
-  if (boardState.authenticated && boardState.user?.status === 'pending') {
+  // First-time Google OAuth user completing sign-up agreement
+  if (boardState.authenticated && boardState.user?.status === 'pending' && boardState.signupModalOpen) {
     bodyMount.replaceChildren(buildPendingSignupCard(route, lang));
     return;
   }
 
-  // Community requires active Google OAuth sign-up
-  if (!isNotice && (!boardState.authenticated || boardState.user?.status !== 'active')) {
-    bodyMount.replaceChildren(buildLoginRequiredGate(route, lang));
-    return;
-  }
-
-  // Write or Edit Mode
+  // Write or Edit Mode (Writing requires Google OAuth sign-up!)
   if (boardState.editorMode === 'write' || boardState.editorMode === 'edit') {
+    if (!boardState.authenticated || !boardState.user) {
+      bodyMount.replaceChildren(buildLoginRequiredGate(route, lang));
+      return;
+    }
+    if (boardState.user.status === 'pending') {
+      boardState.signupModalOpen = true;
+      bodyMount.replaceChildren(buildPendingSignupCard(route, lang));
+      return;
+    }
     bodyMount.replaceChildren(buildPostEditorView(route, lang));
     return;
   }
