@@ -2,7 +2,7 @@
 <project version="4">
   <component name="ProjectModuleManager">
     <modules>
-      <module fileurl="file://$PROJECT_DIR$/.idea/if4ever-web.iml" filepath="$PROJECT_DIR$/.idea/if4ever-web.iml" />
+      <module fileurl="file://$PROJECT_DIR$/.idea/if4ever.iml" filepath="$PROJECT_DIR$/.idea/if4ever.iml" />
     </modules>
   </component>
 </project>
