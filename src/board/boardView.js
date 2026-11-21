@@ -163,7 +163,7 @@ function renderHeaderActions(headerActionsEl, route, lang) {
     const loginLink = document.createElement('a');
     loginLink.href = getGoogleLoginHref(returnTo);
     loginLink.className = 'btn-mono btn-solid';
-    loginLink.textContent = isEn ? 'Write' : '글 작성하기';
+    loginLink.textContent = isEn ? 'Login' : '로그인';
     headerActionsEl.appendChild(loginLink);
     return;
   }
@@ -1387,11 +1387,11 @@ export async function syncBoardRouteView(route, state) {
   if (titleEl) {
     titleEl.textContent = isNotice
       ? isEn
-        ? 'Announcements'
-        : '공지사항'
+        ? ''
+        : ''
       : isEn
-      ? 'Anonymous Community'
-      : '익명 커뮤니티';
+      ? ''
+      : '';
   }
   if (subEl) {
     subEl.textContent = isNotice
