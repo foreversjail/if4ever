@@ -3681,9 +3681,10 @@ a.channel-card {
     display: none;
   }
 
-  .board-list-row {
-    grid-template-columns: minmax(0, 1fr);
-    gap: 4px;
+  .board-list-item {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px 12px;
     padding: 10px 12px;
   }
 
@@ -3691,14 +3692,18 @@ a.channel-card {
     display: none;
   }
 
+  .board-list-item .col-title {
+    flex: 0 0 100%;
+  }
+
   .board-item-title-text {
     white-space: normal;
+    overflow-wrap: anywhere;
   }
 
   .board-list-row .col-author,
   .board-list-row .col-date,
   .board-list-row .col-views {
-    display: inline;
     font-size: 11px;
     color: var(--muted);
     text-align: left;
